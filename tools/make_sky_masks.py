@@ -9,17 +9,29 @@ flood-filled from the top edge; then anything not connected to the bottom edge
 (floating clouds) is turned into sky. Foreground = what stands on the ground.
 Output: RGBA PNG, alpha = foreground.
 
-Run from the repo root:  python tools/make_sky_masks.py
+Run from the repo root:
+  python tools/make_sky_masks.py                                   # the Kodak sample (img/, mask/)
+  python tools/make_sky_masks.py --img img/jaisalmer --mask mask/jaisalmer --photos 1 2 4
+Detection runs at ~768 px wide (what the thresholds were tuned for); the mask is scaled back to full size.
 Needs: opencv-python, numpy, pillow.
 """
+import argparse, os
+
 import cv2
 import numpy as np
 from PIL import Image
 
-PHOTOS = [3, 6, 12, 20, 21, 22]  # the ones that looked right when checked by eye
+ap = argparse.ArgumentParser()
+ap.add_argument("--img", default="img")
+ap.add_argument("--mask", default="mask")
+ap.add_argument("--photos", type=int, nargs="*", default=[3, 6, 12, 20, 21, 22])  # Kodak: the ones that looked right by eye
+a = ap.parse_args()
+os.makedirs(a.mask, exist_ok=True)
 
-for n in PHOTOS:
-    im = cv2.imread(f"img/p{n:02d}.jpg")
+for n in a.photos:
+    full = cv2.imread(f"{a.img}/p{n:02d}.jpg")
+    s = min(1.0, 768 / full.shape[1])
+    im = cv2.resize(full, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s < 1 else full
     hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
     H, S, V = [hsv[..., i].astype(int) for i in range(3)]
     g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32)
@@ -34,7 +46,9 @@ for n in PHOTOS:
     fg = np.isin(lab, list(keep)).astype(np.uint8)
     fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     alpha = cv2.GaussianBlur((fg * 255).astype(np.uint8), (0, 0), 1.0)
-    rgba = Image.new("RGBA", (im.shape[1], im.shape[0]), (255, 255, 255, 0))
+    if s < 1:
+        alpha = cv2.resize(alpha, (full.shape[1], full.shape[0]), interpolation=cv2.INTER_LINEAR)
+    rgba = Image.new("RGBA", (full.shape[1], full.shape[0]), (255, 255, 255, 0))
     rgba.putalpha(Image.fromarray(alpha))
-    rgba.save(f"mask/p{n:02d}.png", optimize=True)
+    rgba.save(f"{a.mask}/p{n:02d}.png", optimize=True)
     print(f"p{n:02d}: sky fraction {1 - fg.mean():.2f}")

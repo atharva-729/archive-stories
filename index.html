@@ -62,6 +62,8 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .chips .e{background:#ee2a7b1f;border-color:#ee2a7b66}
 .how{margin-top:22px;font-size:14px;color:var(--mute)}
 .how b{color:var(--ink)}
+.samp{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}.samp button{border:0;border-radius:0;min-height:42px;padding:0 14px;font-weight:500}.samp button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.cred{font-size:13.5px;color:var(--mute);margin-top:8px}.cred summary{cursor:pointer}.cred ol{padding-left:24px;columns:2 240px;margin:8px 0}.cred a{color:inherit}
 #moments{margin-top:18px}
 .mhd h2{font:600 13px Inter;color:var(--mute);margin:0 0 2px}.mhd p{font-size:13px;color:var(--mute);margin:0 0 10px}
 .mrow{display:flex;gap:10px;overflow-x:auto;padding:3px 3px 8px}
@@ -96,6 +98,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
     <div class="acts">
       <button class="go" id="ask" disabled>Connecting to Claude…</button>
       <button id="replay">Replay story</button>
+      <span class="samp" role="group" aria-label="Sample archive"><button type="button" data-a="jaisalmer" aria-pressed="true">Jaisalmer</button><button type="button" data-a="kodak" aria-pressed="false">Kodak film</button></span>
     </div>
     <div class="acts mine">
       <label class="up">Use my photos<input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
@@ -112,14 +115,20 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
       <h2 class="og">Originals in this slide</h2>
       <div class="orig" id="orig"></div>
     </div>
-    <p class="how"><b>How it works:</b> one small contact sheet of the archive goes to Claude under the viewer's own claude.ai account. Claude returns a story plan (frames, edit, layout, words). The full photos never leave the page; edits and layouts are drawn on canvas here. Sample archive: the 24 Kodak PhotoCD test photos (1990s film scans, free for any use). Tap the right side of the story to skip, left to go back, hold to pause.</p>
+    <p class="how"><b>How it works:</b> on claude.ai, one small contact sheet of the archive goes to Claude under the viewer's own account. Claude returns a story plan (frames, edit, layout, words). The full photos never leave the page; edits and layouts are drawn on canvas here. Sample archives: 24 photos of Jaisalmer by Wikimedia Commons photographers (credited below), or the 24 Kodak PhotoCD test scans (1990s film, free for any use). Tap the right side of the story to skip, left to go back, hold to pause.</p>
+    <details class="cred" id="cred" hidden><summary>Photo credits</summary><ol id="credl"></ol><p>Slides made from CC BY-SA photos are shared under CC BY-SA too.</p></details>
   </div>
 </div>
 
 <script>
 {
 const $=s=>document.querySelector(s);
-let N=24,IMG=[],MASK={},MASKED={3:.3,6:.4,12:.55,20:.04,21:.42,22:.36},MINE=false;
+/* sample archives: Jaisalmer (Wikimedia Commons, credited) is the default; the Kodak film scans are the original set.
+   masked: photos with a hand-checked sky mask (title behind the scene) and where to centre the 9:16 crop */
+const ARCH={
+ jaisalmer:{dir:'img/jaisalmer/',mask:'mask/jaisalmer/',n:24,masked:{1:.62,2:.72,4:.5,6:.5},saved:'saved-jaisalmer',credits:'img/jaisalmer/credits.json'},
+ kodak:{dir:'img/',mask:'mask/',n:24,masked:{3:.3,6:.4,12:.55,20:.04,21:.42,22:.36},saved:'saved'}};
+let A='jaisalmer',N=24,IMG=[],MASK={},MASKED={},MINE=false,CREDITS=[];
 const SW=720,SH=1280,DUR=5500;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const load=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
@@ -146,7 +155,15 @@ function grade(c,name){
   x.putImageData(im,0,0);
   if(p.vig){const g=x.createRadialGradient(c.width/2,c.height/2,c.height*.25,c.width/2,c.height/2,c.height*.75);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${p.vig})`);x.fillStyle=g;x.fillRect(0,0,c.width,c.height)}
   return c}
-function shot(n,w,h,edit,fx=.5,fy=.5){const c=mk(w,h);coverF(c.getContext('2d'),IMG[n-1],0,0,w,h,fx,fy);return grade(c,edit)}
+/* slides are laid out in 720x1280 units but drawn at 1080x1920 (Instagram's size): K is the pixel density */
+const K=1.5,mkL=(w,h)=>{const c=mk(Math.round(w*K),Math.round(h*K));c.getContext('2d').scale(K,K);return c};
+function shot(n,w,h,edit,fx=.5,fy=.5){const c=mk(Math.round(w*K),Math.round(h*K));coverF(c.getContext('2d'),IMG[n-1],0,0,c.width,c.height,fx,fy);return grade(c,edit)}
+/* wide photos are shown whole on a soft blurred copy of themselves, like Instagram does, instead of cut to a narrow strip */
+const wide=n=>{const im=IMG[n-1];return im.width/im.height>1.15};
+function fitPhoto(x,n,edit,cy=.56){const im=IMG[n-1],ph=SW*im.height/im.width,y=SH*cy-ph/2,t=mk(18,32),u=mk(72,128),ux=u.getContext('2d');
+  coverF(t.getContext('2d'),im,0,0,18,32);ux.imageSmoothingQuality='high';ux.drawImage(t,0,0,72,128);
+  x.save();x.imageSmoothingQuality='high';x.drawImage(u,0,0,SW,SH);x.fillStyle='rgba(0,0,0,.38)';x.fillRect(0,0,SW,SH);x.restore();
+  x.drawImage(shot(n,SW,ph,edit),0,y,SW,ph);return {y,ph}}
 /* ---- find the sky, in the browser: colour + smoothness, flood from the top, keep what stands on the ground ---- */
 function segment(img){
   const W=320,H=Math.round(320*img.height/img.width),c=mk(W,H),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,W,H);const d=x.getImageData(0,0,W,H).data,n=W*H;
@@ -167,34 +184,43 @@ function segment(img){
   const cw=Math.min(W,H*9/16),fx=W>cw?Math.min(1,Math.max(0,(best-cw/2)/(W-cw))):.5;
   const ok=frac>.08&&frac<.7&&bv/9<H*.7;
   return {mask:mc,fx,ok}}
-function fit(x,txt,maxW,start){let s=start;do{x.font=`${s}px Anton`;s-=6}while(x.measureText(txt).width>maxW&&s>40);return s+6}
+function fit(x,txt,maxW,start,face='Anton',min=40){let s=start;do{x.font=`${face==='Anton'?'':'600 '}${s}px ${face}`;s-=4}while(x.measureText(txt).width>maxW&&s>min);return s+4}
+/* Instagram covers the top and bottom ~250 of 1920 px with its own buttons: key text stays between SAFE_T and SAFE_B */
+const SAFE_T=170,SAFE_B=1280-170;
 
 /* ---- layouts ---- */
 const L={
- depth(s){const n=s.photos[0],fx=MASKED[n]??.5,c=mk(SW,SH),x=c.getContext('2d'),base=shot(n,SW,SH,s.edit,fx);x.drawImage(base,0,0);
-   const w=(s.word||'').toUpperCase();let cap=420;if(MASK[n]){const mw=90,mh=160,m=mk(mw,mh),mx=m.getContext('2d',{willReadFrequently:true});coverF(mx,MASK[n],0,0,mw,mh,fx);const md=mx.getImageData(0,0,mw,mh).data,tops=[];for(let i=0;i<mw;i++){let y=0;while(y<mh&&md[(y*mw+i)*4+3]<128)y++;tops.push(y)}tops.sort((p,q)=>p-q);cap=Math.max(150,tops[Math.floor(mw*.6)]/mh*SH*1.25-SH*.08)}if(w){const fs=fit(x,w,SW*.92,Math.min(420,cap));const sd=x.getImageData(0,0,SW,Math.round(SH*.25)).data;let lum=0;for(let i=0;i<sd.length;i+=40)lum+=.299*sd[i]+.587*sd[i+1]+.114*sd[i+2];lum/=sd.length/40;const dark=lum>170&&!!MASK[n];if(!MASK[n]){const sg=x.createLinearGradient(0,0,0,SH*.42);sg.addColorStop(0,'rgba(0,0,0,.55)');sg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=sg;x.fillRect(0,0,SW,SH*.42)}x.fillStyle=dark?'#17120d':'#fff';x.globalAlpha=dark?.86:.94;x.textAlign='center';x.textBaseline='alphabetic';x.shadowColor='rgba(0,0,0,.25)';x.shadowBlur=30;x.fillText(w,SW/2,SH*.08+fs*.92);x.globalAlpha=1;x.shadowBlur=0}
-   if(MASK[n]){const f=mk(SW,SH),fxx=f.getContext('2d');fxx.drawImage(base,0,0);fxx.globalCompositeOperation='destination-in';coverF(fxx,MASK[n],0,0,SW,SH,fx);x.drawImage(f,0,0)}
+ depth(s){const n=s.photos[0],fx=MASKED[n]??.5,c=mkL(SW,SH),x=c.getContext('2d'),w=(s.word||'').toUpperCase();
+   if(!MASK[n]&&wide(n)){const {y}=fitPhoto(x,n,s.edit);if(w){x.fillStyle='#fff';x.textAlign='center';const fs=fit(x,w,SW*.9,Math.min(300,(y-SAFE_T)*.85));x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=30;x.fillText(w,SW/2,(SAFE_T+y)/2+fs*.36);x.shadowBlur=0}return {cv:[c],kb:true}}
+   const base=shot(n,SW,SH,s.edit,fx);x.drawImage(base,0,0,SW,SH);
+   let cap=420;if(MASK[n]){const mw=90,mh=160,m=mk(mw,mh),mx=m.getContext('2d',{willReadFrequently:true});coverF(mx,MASK[n],0,0,mw,mh,fx);const md=mx.getImageData(0,0,mw,mh).data,tops=[];for(let i=0;i<mw;i++){let y=0;while(y<mh&&md[(y*mw+i)*4+3]<128)y++;tops.push(y)}tops.sort((p,q)=>p-q);cap=Math.max(150,tops[Math.floor(mw*.6)]/mh*SH*1.25-SAFE_T+14)}if(w){const fs=fit(x,w,SW*.92,Math.min(420,cap));const sd=x.getImageData(0,0,c.width,Math.round(c.height*.25)).data;let lum=0;for(let i=0;i<sd.length;i+=40)lum+=.299*sd[i]+.587*sd[i+1]+.114*sd[i+2];lum/=sd.length/40;const dark=lum>170&&!!MASK[n];if(!MASK[n]){const sg=x.createLinearGradient(0,0,0,SH*.42);sg.addColorStop(0,'rgba(0,0,0,.55)');sg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=sg;x.fillRect(0,0,SW,SH*.42)}x.fillStyle=dark?'#17120d':'#fff';x.globalAlpha=dark?.86:.94;x.textAlign='center';x.textBaseline='alphabetic';x.shadowColor='rgba(0,0,0,.25)';x.shadowBlur=30;x.fillText(w,SW/2,SAFE_T-14+fs*.92);x.globalAlpha=1;x.shadowBlur=0}
+   if(MASK[n]){const f=mkL(SW,SH),fxx=f.getContext('2d');fxx.drawImage(base,0,0,SW,SH);fxx.globalCompositeOperation='destination-in';coverF(fxx,MASK[n],0,0,SW,SH,fx);x.drawImage(f,0,0,SW,SH)}
    return {cv:[c],kb:true}},
- beforeafter(s){const n=s.photos[0],fx=MASKED[n]??.5,a=shot(n,SW,SH,'raw',fx),b=shot(n,SW,SH,s.edit,fx);const bx=b.getContext('2d');bx.fillStyle='#fff';bx.font='600 30px Inter';bx.textAlign='right';bx.fillText(s.edit.toUpperCase(),SW-30,SH-120);const ax=a.getContext('2d');ax.fillStyle='#fff';ax.font='600 30px Inter';ax.fillText('RAW SCAN',30,SH-120);return {cv:[a,b],wipe:true}},
- polaroids(s){const c=mk(SW,SH),x=c.getContext('2d');x.fillStyle='#ece3d4';x.fillRect(0,0,SW,SH);for(let i=0;i<9000;i++){x.fillStyle=`rgba(0,0,0,${Math.random()*.05})`;x.fillRect(Math.random()*SW,Math.random()*SH,2,2)}
-   const w=(s.word||'').toUpperCase();if(w){x.fillStyle='#d3c3a8';x.textAlign='center';const fs=fit(x,w,SW*.9,210);x.fillText(w,SW/2,112+fs*.76)}
-   const P=[[70,250,-7],[300,535,5],[90,820,-3]];s.photos.slice(0,3).forEach((n,i)=>{const [px,py,rot]=P[i],pw=360,ph=290;x.save();x.translate(px+pw/2,py+ph/2);x.rotate(rot*Math.PI/180);x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=28;x.shadowOffsetY=12;x.fillStyle='#fdfcf8';x.fillRect(-pw/2-16,-ph/2-16,pw+32,ph+86);x.shadowColor='transparent';x.drawImage(shot(n,pw,ph,s.edit,MASKED[n]??.5),-pw/2,-ph/2);x.restore()});
-   x.fillStyle='#2b2118';x.font='600 64px Caveat';x.textAlign='center';x.fillText(s.caption||'',SW/2,SH-90);return {cv:[c]}},
- grid4(s){const c=mk(SW,SH),x=c.getContext('2d');x.fillStyle='#0d0c0b';x.fillRect(0,0,SW,SH);const g=10,cw=(SW-3*g)/2,ch=cw*1.25,top=(SH-2*ch-g)/2+40;
-   const w=(s.word||'').toUpperCase();x.fillStyle='#f3ead9';x.textAlign='center';const fs=fit(x,w,SW*.9,200);x.fillText(w,SW/2,top-36);
-   s.photos.slice(0,4).forEach((n,i)=>x.drawImage(shot(n,Math.round(cw),Math.round(ch),s.edit,MASKED[n]??.5),g+(i%2)*(cw+g),top+Math.floor(i/2)*(ch+g)));
-   x.fillStyle='#bfb3a0';x.font='500 28px Inter';x.fillText(s.caption||'',SW/2,top+2*ch+g+64);return {cv:[c]}},
- stack2(s){const c=mk(SW,SH),x=c.getContext('2d'),h=SH/2;s.photos.slice(0,2).forEach((n,i)=>x.drawImage(shot(n,SW,h,s.edit,.5,.4),0,i*h));
+ beforeafter(s){const n=s.photos[0],fx=MASKED[n]??.5,side=(edit,label,right)=>{const c=mkL(SW,SH),x=c.getContext('2d');let ly=SAFE_B-20;
+     if(wide(n)){const {y,ph}=fitPhoto(x,n,edit);ly=y+ph+60}else x.drawImage(shot(n,SW,SH,edit,fx),0,0,SW,SH);
+     x.fillStyle='#fff';x.font='600 30px Inter';x.textAlign=right?'right':'left';x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=10;x.fillText(label,right?SW-30:30,ly);x.shadowBlur=0;return c};
+   return {cv:[side('raw',MINE?'ORIGINAL':'RAW SCAN',false),side(s.edit,s.edit.toUpperCase(),true)],wipe:true}},
+ polaroids(s){const c=mkL(SW,SH),x=c.getContext('2d');x.fillStyle='#ece3d4';x.fillRect(0,0,SW,SH);for(let i=0;i<9000;i++){x.fillStyle=`rgba(0,0,0,${Math.random()*.05})`;x.fillRect(Math.random()*SW,Math.random()*SH,2,2)}
+   const w=(s.word||'').toUpperCase();if(w){x.fillStyle='#d3c3a8';x.textAlign='center';const fs=fit(x,w,SW*.9,150);x.fillText(w,SW/2,SAFE_T-10+fs*.76)}
+   const P=[[70,270,-7],[300,545,5],[90,815,-3]];s.photos.slice(0,3).forEach((n,i)=>{const [px,py,rot]=P[i],pw=360,ph=290;x.save();x.translate(px+pw/2,py+ph/2);x.rotate(rot*Math.PI/180);x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=28;x.shadowOffsetY=12;x.fillStyle='#fdfcf8';x.fillRect(-pw/2-16,-ph/2-16,pw+32,ph+86);x.shadowColor='transparent';x.drawImage(shot(n,pw,ph,s.edit,MASKED[n]??.5),-pw/2,-ph/2,pw,ph);
+     if(i===2&&s.caption){x.fillStyle='#2b2118';x.textAlign='center';fit(x,s.caption,pw+10,52,'Caveat',26);x.fillText(s.caption,0,ph/2+50)}x.restore()});
+   return {cv:[c]}},
+ grid4(s){const c=mkL(SW,SH),x=c.getContext('2d');x.fillStyle='#0d0c0b';x.fillRect(0,0,SW,SH);const g=10,cw=(SW-3*g)/2,ch=cw*1.1,top=(SH-2*ch-g)/2+30;
+   const w=(s.word||'').toUpperCase();x.fillStyle='#f3ead9';x.textAlign='center';const fs=fit(x,w,SW*.9,Math.min(150,top-SAFE_T-24));x.fillText(w,SW/2,top-22);
+   s.photos.slice(0,4).forEach((n,i)=>x.drawImage(shot(n,Math.round(cw),Math.round(ch),s.edit,MASKED[n]??.5),g+(i%2)*(cw+g),top+Math.floor(i/2)*(ch+g),cw,ch));
+   x.fillStyle='#bfb3a0';x.font='500 28px Inter';x.fillText(s.caption||'',SW/2,top+2*ch+g+46);return {cv:[c]}},
+ stack2(s){const c=mkL(SW,SH),x=c.getContext('2d'),h=SH/2;s.photos.slice(0,2).forEach((n,i)=>x.drawImage(shot(n,SW,h,s.edit,.5,.4),0,i*h,SW,h));
    const w=(s.word||'').toUpperCase();x.fillStyle='#fff';x.textAlign='center';const fs=fit(x,w,SW*.9,300);x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=40;x.fillText(w,SW/2,h+fs*.36);x.shadowBlur=14;x.shadowColor='rgba(0,0,0,.7)';
-   x.font='600 30px Inter';x.fillText(s.caption||'',SW/2,SH-80);x.shadowBlur=0;return {cv:[c],kb:true}},
- mosaic(s){const t=s.photos[0],cols=36,rows=64,cs=SW/cols,c=mk(SW,SH),x=c.getContext('2d'),sm=mk(cols,rows),sx=sm.getContext('2d',{willReadFrequently:true});coverF(sx,IMG[t-1],0,0,cols,rows,MASKED[t]??.6);const d=sx.getImageData(0,0,cols,rows).data;
+   x.font='600 30px Inter';x.fillText(s.caption||'',SW/2,h+fs*.36+48);x.shadowBlur=0;return {cv:[c],kb:true}},
+ mosaic(s){const t=s.photos[0],cols=36,rows=64,cs=SW/cols,c=mkL(SW,SH),x=c.getContext('2d'),sm=mk(cols,rows),sx=sm.getContext('2d',{willReadFrequently:true});coverF(sx,IMG[t-1],0,0,cols,rows,MASKED[t]??.6);const d=sx.getImageData(0,0,cols,rows).data;
    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const k=(j*cols+i)*4;let best=0,bd=1e9;TILE.forEach((p,q)=>{const a=p.avg,dd=(a[0]-d[k])**2+(a[1]-d[k+1])**2+(a[2]-d[k+2])**2;if(dd<bd){bd=dd;best=q}});x.drawImage(TILE[best].c,i*cs,j*cs,cs,cs);x.fillStyle=`rgba(${d[k]},${d[k+1]},${d[k+2]},.4)`;x.fillRect(i*cs,j*cs,cs,cs)}
-   const g=x.createLinearGradient(0,SH*.72,0,SH);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.75)');x.fillStyle=g;x.fillRect(0,SH*.7,SW,SH*.3);
-   x.fillStyle='#fff';x.textAlign='center';x.font='64px Anton';x.fillText((s.word||'').toUpperCase(),SW/2,SH-150);x.font='600 28px Inter';x.fillText(s.caption||'',SW/2,SH-96);return {cv:[c],kb:true}},
- end(s,story){const c=mk(SW,SH),x=c.getContext('2d');x.fillStyle='#0d0c0b';x.fillRect(0,0,SW,SH);const used=[...new Set(story.slides.flatMap(z=>z.photos||[]))].slice(0,5),fw=250,fh=165,X=(SW-fw)/2;
-   x.fillStyle='#1d1814';x.fillRect(X-40,90,fw+80,used.length*(fh+20)+40);x.fillStyle='#e8dcc8';for(let y=100;y<90+used.length*(fh+20)+30;y+=30){x.fillRect(X-30,y,16,14);x.fillRect(X+fw+14,y,16,14)}
-   used.forEach((n,i)=>x.drawImage(shot(n,fw,fh,'faded',MASKED[n]??.5),X,110+i*(fh+20)));
-   x.fillStyle='#f3ead9';x.textAlign='center';const fs=fit(x,story.title.toUpperCase(),SW*.88,110);x.fillText(story.title.toUpperCase(),SW/2,SH-140);x.font='600 64px Caveat';x.fillStyle='#ee7aa8';x.fillText('that’s a wrap',SW/2,SH-70);return {cv:[c]}}
+   const g=x.createLinearGradient(0,SH*.6,0,SH);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.78)');x.fillStyle=g;x.fillRect(0,SH*.6,SW,SH*.4);
+   x.fillStyle='#fff';x.textAlign='center';x.font='64px Anton';x.fillText((s.word||'').toUpperCase(),SW/2,SAFE_B-56);x.font='600 28px Inter';x.fillText(s.caption||'',SW/2,SAFE_B-12);return {cv:[c],kb:true}},
+ end(s,story){const c=mkL(SW,SH),x=c.getContext('2d');x.fillStyle='#0d0c0b';x.fillRect(0,0,SW,SH);const used=[...new Set(story.slides.flatMap(z=>z.photos||[]))].slice(0,5),fw=228,fh=150,X=(SW-fw)/2,top=80;
+   x.fillStyle='#1d1814';x.fillRect(X-40,top,fw+80,used.length*(fh+20)+40);x.fillStyle='#e8dcc8';for(let y=top+10;y<top+used.length*(fh+20)+30;y+=30){x.fillRect(X-30,y,16,14);x.fillRect(X+fw+14,y,16,14)}
+   used.forEach((n,i)=>x.drawImage(shot(n,fw,fh,'faded',MASKED[n]??.5),X,top+20+i*(fh+20),fw,fh));
+   x.fillStyle='#f3ead9';x.textAlign='center';fit(x,story.title.toUpperCase(),SW*.88,90);x.fillText(story.title.toUpperCase(),SW/2,SAFE_B-80);x.font='600 54px Caveat';x.fillStyle='#ee7aa8';x.fillText('that’s a wrap',SW/2,SAFE_B-30);
+   if(!MINE&&CREDITS.length){x.font='500 17px Inter';x.fillStyle='#8f8578';x.fillText('Photos: Wikimedia Commons contributors, CC BY / CC BY-SA',SW/2,SAFE_B-2)}return {cv:[c]}}
 };
 const LIMIT={depth:1,beforeafter:1,polaroids:3,grid4:4,stack2:2,mosaic:1};
 let TILE=[];
@@ -210,7 +236,7 @@ function build(st){
   go(0)}
 function go(i){if(!story)return;idx=(i+story.slides.length)%story.slides.length;document.querySelectorAll('.slide').forEach((e,k)=>{e.classList.toggle('on',k===idx);if(k===idx)e.querySelectorAll('canvas').forEach(c=>{c.style.animation='none';c.offsetWidth;c.style.animation=''})});
   document.querySelectorAll('.bars b').forEach((b,k)=>b.style.width=k<idx?'100%':'0');t0=performance.now();note()}
-function orig(s){const o=$('#orig');o.innerHTML='';(s.layout==='end'?[]:(s.photos||[])).forEach(n=>{const im=IMG[n-1];if(!im)return;const w=360,c=mk(w,Math.round(w*im.height/im.width));c.getContext('2d').drawImage(im,0,0,c.width,c.height);const f=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=`#${n} · untouched`;f.append(c,cap);o.append(f)});$('.og').hidden=!o.children.length}
+function orig(s){const o=$('#orig');o.innerHTML='';(s.layout==='end'?[]:(s.photos||[])).forEach(n=>{const im=IMG[n-1];if(!im)return;const w=360,c=mk(w,Math.round(w*im.height/im.width));c.getContext('2d').drawImage(im,0,0,c.width,c.height);const f=document.createElement('figure'),cap=document.createElement('figcaption'),cr=!MINE&&CREDITS[n-1];cap.textContent=`#${n} · untouched`+(cr?` · ${cr.author.slice(0,40)}, ${cr.licence}`:'');f.append(c,cap);o.append(f)});$('.og').hidden=!o.children.length}
 function note(){const s=story.slides[idx];$('#nn').textContent=`Slide ${idx+1} of ${story.slides.length} · ${s.layout}`;$('#nt').textContent=s.word||s.caption||story.title;$('#np').textContent=s.note||'';const c=$('#nc');c.innerHTML='';
   (s.photos||[]).forEach(n=>{const e=document.createElement('span');e.textContent='photo #'+n;c.append(e)});if(s.edit){const e=document.createElement('span');e.className='e';e.textContent='edit: '+s.edit;c.append(e)}orig(s)}
 function tick(now){if(story&&!paused){const p=(now-t0)/DUR;const b=document.querySelectorAll('.bars b')[idx];if(b)b.style.width=Math.min(100,p*100)+'%';if(p>=1)go(idx+1)}else if(paused)t0+=16;raf=requestAnimationFrame(tick)}
@@ -219,7 +245,16 @@ let ht,held=false;const tap=d=>()=>{if(held){held=false;return}go(idx+d)};
 $('#tl').addEventListener('click',tap(-1));$('#tr').addEventListener('click',tap(1));
 const ph=$('#phone');ph.addEventListener('pointerdown',()=>{held=false;ht=setTimeout(()=>{paused=true;held=true},250)});['pointerup','pointerleave','pointercancel'].forEach(e=>ph.addEventListener(e,()=>{clearTimeout(ht);paused=false}));
 document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(idx+1);if(e.key==='ArrowLeft')go(idx-1)});
-$('#replay').addEventListener('click',()=>{if(MINE){go(0);return}build(JSON.parse($('#saved').textContent));status('Showing the saved story.')});
+$('#replay').addEventListener('click',()=>{if(MINE){go(0);return}build(JSON.parse(document.getElementById(ARCH[A].saved).textContent));status('Showing the saved story.')});
+function credits(){const d=$('#cred'),l=$('#credl');l.innerHTML='';d.hidden=MINE||!CREDITS.length;if(d.hidden)return;
+  CREDITS.forEach((c,i)=>{const li=document.createElement('li'),a=document.createElement('a');a.href=c.source;a.textContent=c.licence;a.rel='noopener';li.append(`#${i+1} ${c.author}, `,a);l.append(li)})}
+async function loadArchive(key){const a=ARCH[key];A=key;N=a.n;MINE=false;MASK={};MASKED={...a.masked};
+  IMG=await Promise.all(Array.from({length:N},(_,i)=>load(`${a.dir}p${String(i+1).padStart(2,'0')}.jpg`)));
+  await Promise.all(Object.keys(MASKED).map(async n=>{try{MASK[n]=await load(`${a.mask}p${String(n).padStart(2,'0')}.png`)}catch(_){}}));
+  CREDITS=[];if(a.credits){try{CREDITS=await (await fetch(a.credits)).json()}catch(_){}}
+  tiles();build(JSON.parse(document.getElementById(a.saved).textContent));credits();
+  document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===key)))}
+document.querySelectorAll('.samp button').forEach(b=>b.addEventListener('click',async()=>{if(busy)return;status('Loading the sample…');try{await loadArchive(b.dataset.a);status('')}catch(_){status('That sample did not load.',true)}}));
 function tileOf(im){const c=mk(24,24),x=c.getContext('2d',{willReadFrequently:true});coverF(x,im,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let r=0,g=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}const n=d.length/4;return {c,avg:[r/n,g/n,b/n]}}
 function tiles(){TILE=IMG.map(tileOf)}   /* TILE[n-1] is always photo n; extra mosaic tiles go after */
 function autoPlan(o={}){
@@ -240,13 +275,13 @@ function autoPlan(o={}){
 /* the one way photos get into a story: the upload button and the folder scan (scan.js) both come here */
 async function useImages(out,o={}){
   if(out.length<4){status('Need at least 4 photos that open here (JPEG, PNG or WebP; on a Windows laptop HEIC photos will not open).',true);return false}
-  IMG=out;N=out.length;MASK={};MASKED={};MINE=true;status('Grading your photos…');await new Promise(z=>setTimeout(z,20));
+  IMG=out;N=out.length;MASK={};MASKED={};MINE=true;credits();document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed','false'));status('Grading your photos…');await new Promise(z=>setTimeout(z,20));
   tiles();if(o.tiles)TILE=TILE.concat(o.tiles.map(tileOf));
   build(autoPlan(o));status(`${N} photos loaded. This first cut is automatic; press the pink button for Claude's version.`);return true}
 window.AS={useImages,status};
 $('#files').addEventListener('change',async e=>{
   const fs=[...e.target.files].slice(0,30);if(!fs.length)return;status(`Reading ${fs.length} photos on this device…`);
-  const out=[];for(const f of fs){try{const b=await createImageBitmap(f),s=Math.min(1,1400/Math.max(b.width,b.height)),c=mk(Math.round(b.width*s),Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);out.push(c)}catch(_){}}
+  const out=[];for(const f of fs){try{const b=await createImageBitmap(f),s=Math.min(1,2048/Math.max(b.width,b.height)),c=mk(Math.round(b.width*s),Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);out.push(c)}catch(_){}}
   useImages(out)});
 
 /* ---- Claude as art director ---- */
@@ -259,7 +294,7 @@ Layouts (photo counts are exact):
 - polaroids: 3 photos as polaroids on paper, a faint big word behind, a handwritten caption.
 - grid4: 4 photos in a 2x2 grid with a title.
 - stack2: 2 photos stacked with a big title between.
-- mosaic: 1 photo rebuilt from tiles of all 24 photos. Use at most once.
+- mosaic: 1 photo rebuilt from tiles of all ${N} photos. Use at most once.
 Edits: warm, teal, punchy, faded, mono.
 Use depth at least twice if possible. Each slide: layout, photos, edit, word (one punchy word, max 10 letters), caption (max 6 words), note (one sentence: why these frames and this edit, naming what you see).
 Reply with ONLY JSON: {"title":"2-4 word story title","slides":[{"layout":"","photos":[],"edit":"","word":"","caption":"","note":""}]}`;
@@ -280,14 +315,24 @@ ask.addEventListener('click',async()=>{if(busy){busy.abort();return}busy=new Abo
 
 (async()=>{
   try{await Promise.all([document.fonts.load('100px Anton'),document.fonts.load('60px Caveat'),document.fonts.load('600 30px Inter')])}catch(_){}
-  const ims=await Promise.all(Array.from({length:N},(_,i)=>load(`img/p${String(i+1).padStart(2,'0')}.jpg`)));ims.forEach((m,i)=>IMG[i]=m);
-  await Promise.all(Object.keys(MASKED).map(async n=>{try{MASK[n]=await load(`mask/p${String(n).padStart(2,'0')}.png`)}catch(_){}}));
-  tiles();
-  build(JSON.parse($('#saved').textContent));$('#load').remove();raf=requestAnimationFrame(tick);
+  await loadArchive(A);$('#load').remove();raf=requestAnimationFrame(tick);
 })().catch(()=>{$('#load').textContent='The photos did not load. Reload the page.'});
 }
 </script>
 <script src="scan.js"></script>
+<script type="application/json" id="saved-jaisalmer">
+{"title":"The Golden City","slides":[
+{"layout":"depth","photos":[2],"edit":"warm","word":"JAISALMER","caption":"","note":"Opens on Sonar Qila rising out of its hill under a big open sky, so the city's name can sit just behind the walls."},
+{"layout":"polaroids","photos":[8,12,11],"edit":"warm","word":"COLOUR","caption":"saris, turbans and a song","note":"The people inside the gold: women in bright saris waiting for tuk-tuks, a vielle player on the steps, musicians in red and saffron turbans."},
+{"layout":"depth","photos":[4],"edit":"punchy","word":"GOLDEN","caption":"","note":"The ramparts from below against a deep blue sky: the bastion tops bite into the word, and a punchy grade makes the sandstone glow."},
+{"layout":"grid4","photos":[5,7,9,10],"edit":"faded","word":"OLD CITY","caption":"carved stone and market stalls","note":"Four frames from the lanes: a haveli over a street market, a jharokha balcony, textile stalls, a wall of hats. One matte grade ties four kinds of light together."},
+{"layout":"beforeafter","photos":[14],"edit":"teal","word":"","caption":"","note":"Amar Sagar on a flat, hazy morning. A teal-and-gold grade pulls the water away from the sandstone pavilion: the edit is the slide."},
+{"layout":"stack2","photos":[16,18],"edit":"warm","word":"DUSK","caption":"the lakes turn to gold","note":"Later in the day: birds wheeling over a chhatri, then the sun dropping behind Gadisar's pavilion."},
+{"layout":"stack2","photos":[22,23],"edit":"punchy","word":"THAR","caption":"out on the dunes","note":"The desert to finish: four friends mid-jump on a dune, then camels against a pink sky."},
+{"layout":"mosaic","photos":[8],"edit":"","word":"24 PHOTOS","caption":"one crowd of saris, built from the whole trip","note":"The payoff: the most colourful frame, the saris, rebuilt from tiles of every photo in the archive."},
+{"layout":"end","photos":[],"note":"Closing card: a filmstrip of the frames the story used."}
+]}
+</script>
 <script type="application/json" id="saved">
 {"title":"Summer, on film","slides":[
 {"layout":"depth","photos":[21],"edit":"warm","word":"COAST","caption":"","note":"Opens on the lighthouse: the tower is the one tall shape against open sky, so the title can sit behind it. Warm film grade to make it feel like a 90s print."},

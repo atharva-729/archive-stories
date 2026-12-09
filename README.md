@@ -19,8 +19,11 @@ Claude acts as the art director: it picks the frames, chooses an edit for each, 
 
 ```
 index.html                 the whole app (player, layouts, edit presets, auto plan, Claude plan, upload)
-img/p01..p24.jpg           sample archive: Kodak PhotoCD 24 test images (free for any use)
+img/jaisalmer/p01..p24.jpg default sample: 24 Jaisalmer photos from Wikimedia Commons (CC BY / BY-SA; credits.json beside them)
+img/p01..p24.jpg           second sample: Kodak PhotoCD 24 test images (free for any use; only 500 px, so they look soft)
 mask/pNN.png               hand-checked sky masks for 6 sample photos (title-behind-landscape effect)
+mask/jaisalmer/pNN.png     sky masks for 4 Jaisalmer photos (the fort, ramparts, haveli)
+tools/fetch_commons_sample.py, tools/jaisalmer_picks.json   rebuild the Jaisalmer set and its credits
 scan.js, scan-worker.js    Phase A: "Scan a folder" -> moments -> picks with reasons (runs on the device, in workers)
 tools/make_sky_masks.py    rebuilds those masks (opencv + numpy + pillow); run from the repo root
 tools/make_test_roll.py    builds a synthetic ~3,000-file camera roll in testroll/ for testing the scan (never committed)

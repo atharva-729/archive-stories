@@ -188,6 +188,7 @@ function pickML(mo) {
   mo.ml = true; return mo;
 }
 async function look() {
+  if (typeof claude !== 'undefined') return;   // on claude.ai the page cannot fetch the model; Claude itself directs there (pink button)
   try { [TEXT, HEAD] = await Promise.all(['ml/clip-text.json', 'ml/aesthetic-head.json'].map(u => fetch(u).then(r => { if (!r.ok) throw 0; return r.json() }))) }
   catch (_) { return }
   for (const m of MOMENTS) m.short = m.items.filter(p => !p.drop).sort((a, b) => b.q - a.q).slice(0, m.kind === 'everyday' ? 24 : 60);
@@ -261,7 +262,7 @@ function open(k) {
 async function story(m) {
   AS.status(`Opening ${m.picks.length} photos at full size…`);
   const imgs = [];
-  for (const p of m.picks) { try { const b = await createImageBitmap(FILES[p.i]), s = Math.min(1, 1400 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+  for (const p of m.picks) { try { const b = await createImageBitmap(FILES[p.i]), s = Math.min(1, 2048 / Math.max(b.width, b.height)), c = document.createElement('canvas');
     c.width = Math.round(b.width * s); c.height = Math.round(b.height * s); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close(); imgs.push(c) } catch (_) {} }
   // the mosaic is built from every photo in the moment, using the small previews already in memory
   const tiles = [];
