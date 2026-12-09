@@ -1,0 +1,21 @@
+# personal photos never go in the repo
+personal/
+*.HEIC
+*.heic
+
+# secrets
+.env
+
+# python
+__pycache__/
+
+# local-only notes (context and the unedited plan; not for the public repo)
+HANDOFF.md
+*.local.md
+reference/
+
+# synthetic test camera roll (built by tools/make_test_roll.py)
+testroll/
+
+# ML model weights (loaded from the model hub when absent; ~150 MB)
+models/

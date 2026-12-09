@@ -1,0 +1,23 @@
+# License notes
+
+**Code** (everything except `img/`): MIT License.
+
+Copyright (c) 2026 Atharva
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+**Sample photos** (`img/p01.jpg` … `img/p24.jpg`): the Kodak PhotoCD test images (the "Kodak Lossless True Color Image Suite"), released by Eastman Kodak for unrestricted use.
+
+**Sky masks** (`mask/*.png`): derived from those photos by `tools/make_sky_masks.py`; same terms as the code.
+
+**Vendored libraries** (`vendor/transformers/`): transformers.js (Apache-2.0, Hugging Face) and onnxruntime-web (MIT, Microsoft). Licence files and versions are in that folder.
+
+**AI model** (not in the repo; loaded from `models/` locally or the Hugging Face hub): CLIP ViT-B/32 by OpenAI (MIT), ONNX conversion `Xenova/clip-vit-base-patch32`.
+
+**Aesthetic head** (`ml/aesthetic-head.json`): the LAION aesthetic predictor v1 linear layer for CLIP ViT-B/32 (`sa_0_4_vit_b_32_linear`, LAION-AI/aesthetic-predictor, MIT), read from the Hugging Face port `shunk031/aesthetics-predictor-v1-vit-base-patch32`.
+
+**Prompt embeddings** (`ml/clip-text.json`): generated from `ml/prompts.json` with `tools/build-clip-text.html`.

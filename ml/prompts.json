@@ -1,0 +1,22 @@
+{
+  "note": "Zero-shot prompts for CLIP ViT-B/32. Edit here, then rebuild ml/clip-text.json with tools/build-clip-text.html.",
+  "people": {
+    "yes": ["a photo of a person", "a photo of people", "a close-up portrait of a person's face", "a group photo of friends", "a selfie", "a photo of children playing"],
+    "no": ["a photo of a landscape with no people", "a photo of food on a table", "a photo of an animal", "a photo of a building", "a photo of an object", "a photo of a vehicle", "a photo of an empty room", "a photo of the sky"]
+  },
+  "scene": {
+    "beach": ["a photo of a beach", "a photo of the sea and waves", "a photo of people surfing"],
+    "snow": ["a photo of snow", "a photo of people skiing", "a photo of snowy mountains"],
+    "city": ["a photo of a city street", "a photo of tall buildings in a city", "a photo of traffic"],
+    "food": ["a photo of food", "a photo of a meal on a plate", "a photo of a pizza"],
+    "pets": ["a photo of a pet dog", "a photo of a pet cat"],
+    "wildlife": ["a photo of wild animals", "a photo of an elephant", "a photo of a giraffe", "a photo of zebras"],
+    "party": ["a photo of a birthday party", "a photo of a birthday cake with candles", "a photo of a celebration"],
+    "sport": ["a photo of a baseball game", "a photo of a tennis match", "a photo of people playing sports"],
+    "nature": ["a photo of trees and nature", "a photo of a forest", "a photo of a river"],
+    "home": ["a photo of the inside of a house", "a photo of a kitchen", "a photo of a living room"],
+    "transport": ["a photo of a train", "a photo of a bus", "a photo of an airplane"],
+    "night": ["a photo taken at night", "a photo of city lights at night"],
+    "document": ["a photo of a document", "a photo of a receipt", "a photo of a computer screen", "a photo of a whiteboard"]
+  }
+}
