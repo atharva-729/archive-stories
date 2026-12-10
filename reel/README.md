@@ -42,3 +42,13 @@ Every run writes `cuts.md`. For each cut it shows the beat time, the frame where
 
 - One arrangement (EDM drop). Beats also has a calm `sad_score`; using it needs slower slide timings, since a 72 BPM version of this story would run about 55 s.
 - The page's film grain is random, so two exports of the same story differ by a few levels per pixel. Nothing else changes.
+
+## A story reel: The Last Line
+
+`jaisalmer_tale.py` doesn't reuse the page's slides. It tells its own made-up story with the Jaisalmer photos: an old musician looking for the missing last line of his grandfather's song. It has its own score, built with `tale.py`, which synthesises Rajasthani folk instruments in numpy and needs no Beats repo. The tune breaks off on komal re every time until the drop, which is the missing line.
+
+```
+<python with numpy, scipy, opencv-python, Pillow, librosa> reel/jaisalmer_tale.py    # -> reel/out/tale/reel.mp4, credits.txt, cuts.md
+```
+
+It takes about 5 minutes. The reel adapts CC BY-SA photos, so share it under CC BY-SA 4.0 with the credits on its end card.

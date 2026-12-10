@@ -61,18 +61,18 @@ def score():
     for k in range(16):
         st["strings"].add(at(4, k*0.5), T.pluck(T.hz(SA/2, (0, 7, 12, 7)[k % 4]), 1.2), 0.18, 0.3, 0.3)
     # C, bazaar: keherwa, khartal, ghungroo, morchang, the tune in the wrong scale
-    drum(KEHERWA, (6, 7, 8), g=0.5); khartal(at(6), at(9), B/4, g=0.24)
+    drum(KEHERWA, (6, 7, 8), g=0.4); khartal(at(6), at(9), B/4, g=0.24)
     for k in range(24):
         st["bells"].add(at(6, k*0.5 + 0.5), T.ghungroo(), 0.5, 0.5, 0.15)
         shape = ((300, 2000, 600), (500, 1200, 300), (350, 2400, 900), (600, 900, 1600))[k % 4]
         st["strings"].add(at(6, k*0.5), T.morchang(SA/2, 0.26, shape), 0.16, -0.4, 0.1)
     for s, m, l in WRONG:
         for r in range(int(l/0.25) if l > 0.5 else 1):              # long notes tremolo like a rabab
-            st["strings"].add(at(6, s + r*0.25), T.pluck(T.hz(SA, m), 0.5, bright=0.8), 0.28*(0.8 if r else 1), 0.15, 0.2)
+            st["strings"].add(at(6, s + r*0.25), T.pluck(T.hz(SA, m), 0.5, bright=0.8), 0.5*(0.8 if r else 1), 0.15, 0.2)
     # D, the fort: a nagara roll in, then the song echoing off the walls
     t = at(8, 3)
-    for k in range(8): st["drums"].add(t + k*B/8, T.nagara(0.15 + 0.08*k, 80), 0.6, 0, 0.3)
-    st["drums"].add(at(9), T.nagara(1.0), 0.9, 0, 0.45); st["drums"].add(at(10), T.nagara(0.5), 0.6, 0, 0.45); st["drums"].add(at(11), T.nagara(0.4), 0.5, 0, 0.45)
+    for k in range(8): st["drums"].add(t + k*B/8, T.nagara(0.15 + 0.08*k, 80), 0.45, 0, 0.3)
+    st["drums"].add(at(9), T.nagara(1.0), 0.55, 0, 0.45); st["drums"].add(at(10), T.nagara(0.5), 0.35, 0, 0.45); st["drums"].add(at(11), T.nagara(0.4), 0.3, 0, 0.45)
     lead(L1, at(9), 0.30, hang=1.0, fx=lambda x: T.echo(x, 0.45, 0.5, 5), verb=0.5)
     lead([(0, ma, 1), (1, Ga, 1), (2, re, 2)], at(11), 0.18, hang=1.5, fx=lambda x: T.echo(x, 0.45, 0.5, 4), verb=0.6)
     # E, the sadhu: a temple bell and the drone
@@ -95,28 +95,29 @@ def score():
         t += B/2 if p < 0.34 else B/4 if p < 0.67 else B/8; k += 1
     gate = (at(19, 3), at(20))
     # H, the last line: everyone
-    for inst, sa, g, pan in (("bowed", SA, 0.30, -0.15), ("flute", 2*SA, 0.20, 0.15)):
+    for inst, sa, g, pan in (("bowed", SA, 0.48, -0.15), ("flute", 2*SA, 0.30, 0.15)):
         lead(FOUND, at(20), g, hang=0.5, inst=inst, sa=sa, pan=pan, verb=0.3)
-    st["drums"].add(at(20), T.nagara(1.3), 1.0, 0, 0.45); st["bells"].add(at(20), T.ghungroo(1.5), 0.8, 0, 0.3)
-    drum(KEHERWA, (20, 21, 22), g=0.55); khartal(at(20), at(23), B/4, g=0.28)
-    for b in (21, 22): st["drums"].add(at(b), T.nagara(0.7), 0.7, 0, 0.4); st["drums"].add(at(b, 2), T.nagara(0.4), 0.5, 0, 0.4)
+    st["drums"].add(at(20), T.nagara(1.3), 0.8, 0, 0.45); st["bells"].add(at(20), T.ghungroo(1.5), 0.8, 0, 0.3)
+    drum(KEHERWA, (20, 21, 22), g=0.45); khartal(at(20), at(23), B/4, g=0.22)
+    for b in (21, 22): st["drums"].add(at(b), T.nagara(0.7), 0.5, 0, 0.4); st["drums"].add(at(b, 2), T.nagara(0.4), 0.35, 0, 0.4)
     for k in range(24):
         st["bells"].add(at(20, k*0.5 + 0.5), T.ghungroo(), 0.55, 0.5, 0.15)
         shape = ((300, 2000, 600), (500, 1500, 400), (350, 2400, 900), (600, 1100, 1800))[k % 4]
         st["strings"].add(at(20, k*0.5), T.morchang(SA/2, 0.26, shape), 0.13, -0.4, 0.1)
         st["strings"].add(at(20, k*0.5), T.pluck(T.hz(SA/2, (0, 7, 12, 7)[k % 4]), 0.9, bright=0.7), 0.16, 0.35, 0.2)
-    st["drums"].add(at(23), T.nagara(1.0), 0.8, 0, 0.5); st["drums"].add(at(23), T.dholak("dha"), 0.6, 0, 0.3)
+    st["drums"].add(at(23), T.nagara(1.0), 0.45, 0, 0.5); st["drums"].add(at(23), T.dholak("dha"), 0.45, 0, 0.3)
     st["bells"].add(at(23), T.ghungroo(1.2), 0.6, 0, 0.3)
     # I, night: crickets, and the song played to the end, falling home to Sa
     st["air"].add(at(22, 3), T.crickets(END - at(22, 3) + 0.5), 0.05, 0, 0.3)
     lead(HOME, at(23), 0.30, hang=4.5, pan=-0.05, verb=0.4)
     st["bells"].add(at(25), T.bell(587, 6.0), 0.18, 0.15, 0.6)
 
-    mix = sum(m.render() for m in st.values())
+    rendered = {k: m.render() for k, m in st.items()}; mix = sum(rendered.values())
     a, b = int(gate[0]*SR), int(gate[1]*SR); k = int(0.012*SR)
     mix[a - k:a] *= np.linspace(1, 0, k)[:, None]; mix[a:b] = 0
     n = int(END*SR); mix = mix[:n]; f = int(2.5*SR); mix[-f:] *= np.linspace(1, 0, f)[:, None]
-    mix /= np.abs(mix).max(); mix = np.tanh(1.4*mix)/np.tanh(1.4)*0.93
+    mix = T.master(mix, ref=(int(at(20)*SR), int(at(23)*SR)))
+    score.stems = rendered
     stems = {k: np.abs(m.dry).max() for k, m in st.items()}
     return mix, gate, stems
 
@@ -209,19 +210,19 @@ def render(out_dir, music_only=False):
     for i, s in enumerate(shots): s["b"] = shots[i + 1]["a"] if i + 1 < len(shots) else at(25)
     # text
     narr = T.font(["georgiai.ttf", "Georgia Italic.ttf", "DejaVuSerif-Italic.ttf"], 62)
-    big = T.font(["impact.ttf", "Impact.ttf", "DejaVuSans-Bold.ttf"], 210)
+    big = T.font(["impact.ttf", "Impact.ttf", "DejaVuSans-Bold.ttf"], 160)
     big2 = T.font(["impact.ttf", "Impact.ttf", "DejaVuSans-Bold.ttf"], 150)
     sub = T.font(["georgiai.ttf", "Georgia Italic.ttf", "DejaVuSerif-Italic.ttf"], 46)
-    small = T.font(["georgia.ttf", "Georgia.ttf", "DejaVuSerif.ttf"], 27)
     caps = [(at(*a), at(*b), T.text_layer(W, H, [(txt, narr, 1290, (255, 250, 240))], band=(1120, 1460, 0.42))) for a, b, txt in CAPTIONS]
-    caps.append((at(20, 0.02), at(21, 0), T.text_layer(W, H, [("THE LAST LINE", big, 880, (255, 236, 200))])))
+    caps.append((at(20, 0.02), at(21, 0), T.text_layer(W, H, [("THE LAST LINE", big, 1330, (255, 236, 200))])))
     used, names = credits_for([s["p"] for s in shots])
     endcard_txt = [("THE LAST LINE", big2, 720, (255, 236, 200)),
-                   ("a made-up story, told with real photos of Jaisalmer", sub, 880, (240, 230, 215)),
-                   ("Photos via Wikimedia Commons (CC BY / CC BY-SA): " + ", ".join(names) + ". Music synthesised in code.", small, 1210, (200, 195, 185))]
+                   ("a made-up story, told with real photos of Jaisalmer", sub, 880, (240, 230, 215))]
     end_rgb, end_a, (e0, e1) = T.text_layer(W, H, endcard_txt)
+    cr_rgb, cr_a = T.shaped_text("Photos via Wikimedia Commons (CC BY / CC BY-SA): " + ", ".join(names) + ". Music synthesised in code.", W, 28)
     bg = src[(24, "night")]; bg = cv2.GaussianBlur(cv2.warpAffine(bg, T.cam(bg, 0.5, 0.42, 1.15), (W, H), flags=cv2.INTER_AREA | cv2.WARP_INVERSE_MAP), (0, 0), 25)
     endcard = (bg.astype(np.float32)*0.28); endcard[e0:e1] = endcard[e0:e1]*(1 - end_a[..., None]) + end_rgb[..., ::-1]*255*end_a[..., None]
+    c0 = 1060; endcard[c0:c0 + len(cr_a)] = endcard[c0:c0 + len(cr_a)]*(1 - cr_a[..., None]) + cr_rgb[..., ::-1]*255*cr_a[..., None]
     endcard = endcard.astype(np.uint8)
     def ease(u): u = min(max(u, 0.0), 1.0); return u*u*(3 - 2*u)
     def shot_frame(s, t):

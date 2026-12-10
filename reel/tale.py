@@ -51,6 +51,18 @@ class Mix:
         return out
 
 
+def master(x, ref=None, target_db=-12.0, ceiling=0.89):
+    """Set the level so the loudest part (ref = (i, j) samples, e.g. the drop) sits at target_db RMS, then a peak
+    limiter (2 ms look-ahead, 120 ms release) holds every peak under the ceiling, so drum hits don't set the level."""
+    from scipy.ndimage import maximum_filter1d
+    i, j = ref or (0, len(x)); rms = np.sqrt(np.mean(x[i:j]**2)); x = x*10**(target_db/20)/max(rms, 1e-9)
+    la = int(0.002*SR); pk = maximum_filter1d(np.abs(x).max(1), 2*la + 1)
+    g = np.minimum(1.0, ceiling/np.maximum(pk, 1e-9)); a = np.exp(-1/(0.12*SR))
+    g = -lfilter([1 - a], [1, -a], -g)                       # smooth the release (gain may drop fast, rises slowly)
+    g = np.minimum(g, np.minimum(1.0, ceiling/np.maximum(pk, 1e-9)))
+    return np.clip(x*g[:, None], -0.99, 0.99)
+
+
 def echo(x, delay, fb=0.45, repeats=5, cut=3500):
     """Lowpassed echoes, each darker than the last (for the fort walls)."""
     d = int(delay*SR); y = np.concatenate([x, np.zeros(d*repeats)]); r = x.copy()
@@ -281,6 +293,28 @@ def text_layer(W, H, lines, band=None):
     return out_rgb[r0:r1], out_a[r0:r1], (r0, r1)
 
 
+def shaped_text(text, W, size=28, color="d0c8bc", fonts=("C:/Windows/Fonts/Nirmala.ttc", "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+                "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"), maxw=0.86, line=1.35):
+    """Centred, wrapped text rendered by ffmpeg's drawtext, which shapes complex scripts (Devanagari conjuncts)
+    that Pillow without raqm cannot. Returns (rgb float 0..1, alpha) arrays, W wide."""
+    import tempfile, shutil
+    from PIL import ImageFont, ImageDraw, Image
+    fp = next((f for f in fonts if os.path.exists(f)), None)
+    if fp is None: raise RuntimeError("no font with Devanagari found for the credits")
+    meas = ImageDraw.Draw(Image.new("L", (1, 1))); mf = ImageFont.truetype(fp, size)
+    lines = wrap(text, mf, W*maxw, meas); lh = int(size*line); Hh = lh*len(lines) + size
+    with tempfile.TemporaryDirectory() as d:
+        shutil.copy(fp, os.path.join(d, "f" + os.path.splitext(fp)[1])); filt = []
+        for k, ln in enumerate(lines):
+            open(os.path.join(d, f"l{k}.txt"), "w", encoding="utf-8").write(ln)
+            filt.append(f"drawtext=fontfile=f{os.path.splitext(fp)[1]}:textfile=l{k}.txt:text_shaping=1:fontsize={size}:fontcolor=0x{color}:x=(w-text_w)/2:y={k*lh + size//4}")
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=black@0.0:s={W}x{Hh},format=rgba",
+                            "-vf", ",".join(filt), "-frames:v", "1", "t.png"], cwd=d, capture_output=True, text=True)
+        if r.returncode: raise RuntimeError(r.stderr)
+        a = np.asarray(Image.open(os.path.join(d, "t.png")).convert("RGBA"), np.float32)/255
+    return a[..., :3], a[..., 3]
+
+
 def wrap(txt, fnt, maxw, d):
     words, lines, cur = txt.split(), [], ""
     for w in words:
@@ -292,5 +326,5 @@ def wrap(txt, fnt, maxw, d):
 
 def encoder(out, wav, W=1080, H=1920, fps=30):
     return subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
-                             "-i", wav, "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                             "-i", wav, "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                              "-c:a", "aac", "-b:a", "256k", "-shortest", out], stdin=subprocess.PIPE)
