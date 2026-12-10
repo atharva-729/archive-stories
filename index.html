@@ -107,6 +107,11 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .act:disabled small{opacity:.8}
 .samples{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0}
 #status:empty{display:none}
+.reelbox{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.reelbox h2{font:400 24px/1.1 Anton,Impact,sans-serif;letter-spacing:.01em;margin:2px 0 12px}
+.reelbox video{display:block;width:min(100%,300px);aspect-ratio:9/16;background:#000;border-radius:12px;margin:0 0 14px}
+.reelbox p{font-size:14.5px;margin:0 0 10px}.reelbox q{font-style:italic}.reelbox a{color:inherit}.reelbox .cr{font-size:12.5px;color:var(--mute);margin:0}
+.wip{display:inline-block;font:600 12px Inter;letter-spacing:.04em;text-transform:uppercase;color:#b4235f;background:#ee2a7b1f;border:1px solid #ee2a7b55;border-radius:999px;padding:2px 10px}
 @media(max-width:760px){.wrap{--pw:min(100%,calc((100svh - 2 * var(--pad) - 74px) * 9 / 16));grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "player" "make" "ctl" "lede" "side";grid-template-rows:none;row-gap:12px}
   .head{display:contents}.head h1{grid-area:title;font-size:26px;line-height:32px;text-align:center}.head .lede{grid-area:lede;margin:0}.player{position:static}.phone{max-width:none}.grid{grid-template-columns:1fr 1fr}.act{min-height:70px;padding:8px 12px}}
 </style>
@@ -146,6 +151,15 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
     <p class="samples">No photos handy? Try a sample: <span class="samp" role="group" aria-label="Sample archive"><button type="button" data-a="jaisalmer" aria-pressed="true">Jaisalmer</button><button type="button" data-a="apollo" aria-pressed="false">Apollo 11</button><button type="button" data-a="kodak" aria-pressed="false">Kodak film</button></span></p>
     <div id="status" role="status"></div>
     <section id="moments" hidden></section>
+    <section class="reelbox" id="reelbox" hidden aria-labelledby="reel-h">
+      <p class="wip">Work in progress</p>
+      <h2 id="reel-h">A reel with music, from a one-line brief</h2>
+      <video id="reelv" controls playsinline preload="metadata" src="reel/reel.mp4"></video>
+      <p><b>The brief.</b> Claude Code got the Jaisalmer photos and one line: <q>take these pictures, make a story out of them and put music in the background.</q> It chose the frames and their order, made up a story that fits them, wrote the music as code and cut the pictures to the beat. No music library and no generated images: every frame is a real photo and every note was synthesised by code.</p>
+      <p><b>Any photos, any story.</b> The brief doesn't depend on these photos. Give it a wedding, a team offsite, a product launch, a match day or a family album and the story, the music and the cut change with them. The same approach could make a recap, a thank-you reel for guests, or a trailer for an event.</p>
+      <p><b>Where it stands.</b> For now a reel is rendered on a laptop, which takes a few minutes. It isn't part of this page yet. <span id="ideas-claude" hidden>Ideas are welcome: what would you make with it, and what would you want to control? Leave a comment with the Comment button at the top of this page.</span><span id="ideas-gh" hidden>Ideas are welcome: what would you make with it, and what would you want to control? <a href="https://github.com/atharva-729/archive-stories/issues/new" target="_blank" rel="noopener">Open an issue on GitHub.</a></span></p>
+      <p class="cr">Photos: Wikimedia Commons contributors (CC BY and CC BY-SA, named at the end of the reel and under Photo credits below). The reel is shared under CC BY-SA 4.0.</p>
+    </section>
     <div class="note" aria-live="polite">
       <h2 id="nn">Slide 1</h2>
       <h3 id="nt"></h3>
@@ -640,6 +654,9 @@ let sample=null;const ask=$('#ask');
   try{const l=await sample.limits();if(!l||!l.images)return}catch(_){}
   ask.hidden=false})();
 if(!ON_CLAUDE)$('#toclaude').hidden=false;
+/* the reel: shown only once its video loads (reel/reel.mp4 sits beside the page); ideas go to comments on claude.ai, to GitHub issues elsewhere */
+$(ON_CLAUDE?'#ideas-claude':'#ideas-gh').hidden=false;
+{const v=$('#reelv');const show=()=>{$('#reelbox').hidden=false};if(v.readyState>=1)show();else{v.addEventListener('loadedmetadata',show,{once:true});v.addEventListener('error',()=>{$('#reelbox').hidden=true},{once:true})}}
 let busy=null;
 ask.addEventListener('click',async()=>{if(busy){busy.abort();return}busy=new AbortController();ask.querySelector('b').textContent='■ Stop';
   try{status('Claude is looking at the archive…');const blob=await sheet();
