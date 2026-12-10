@@ -19,7 +19,8 @@ function scanFiles(files, onProgress) {
   const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
   const workers = Array.from({ length: n }, () => new Worker('scan-worker.js'));
   const res = new Array(files.length); let next = 0, done = 0;
-  return new Promise(ok => {
+  return new Promise((ok, no) => {
+    workers.forEach(w => { w.onerror = e => { workers.forEach(x => x.terminate()); no(e) } });   // e.g. a page that may not start workers
     const feed = w => { if (next >= files.length) return; const id = next++; w.postMessage({ id, file: files[id] }) };
     workers.forEach(w => { w.onmessage = e => { const { id, out, thumbBlob } = e.data; out.i = id; out.thumb = thumbBlob || null; res[id] = out; done++;
       if (done % 25 === 0 || done === files.length) onProgress(done, files.length);
@@ -290,6 +291,8 @@ async function run(fileList) {
   AS.status(`Found ${MOMENTS.length} moments. Pick one to see what was chosen and why.`);
   window.__scan = { LIB, MOMENTS, ms: { scan: t1 - t0, group: t2 - t1 } };   // for tests
   look();
+  return MOMENTS.length;
 }
-$('#folder').addEventListener('change', e => { if (e.target.files.length) run(e.target.files) });
+window.ASScan = { run };   // the "Choose photos" button sends more than 30 photos here
+$('#folder').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) run(f).catch(() => AS.status('Could not scan that folder here.', true)) });
 })();

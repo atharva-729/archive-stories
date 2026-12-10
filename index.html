@@ -83,9 +83,35 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .mgrid.small{grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:4px}
 .mskip{margin-top:12px;font-size:14px}.mskip summary{cursor:pointer;color:var(--mute)}.mskip p{margin:10px 0 4px;font-weight:600;font-size:13px}
 @media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}.phone{max-width:420px;margin:0 auto}}
+/* layout: the story always fits the window height; buttons sit with the story */
+.wrap{--pad:clamp(14px,2.4vw,32px);--pw:min(420px,calc((100svh - 2 * var(--pad)) * 9 / 16));max-width:1180px;padding:var(--pad) max(4vw,14px);grid-template-columns:var(--pw) minmax(0,1fr);
+  grid-template-areas:"player head" "player ctl" "player side";grid-template-rows:auto auto 1fr;column-gap:clamp(20px,4vw,56px);row-gap:18px}
+.head{grid-area:head}.player{grid-area:player;position:sticky;top:var(--pad);align-self:start}.ctl{grid-area:ctl}.side{grid-area:side}
+.phone{width:var(--pw);margin:0 auto}
+.head h1{font:400 clamp(32px,4.2vw,48px)/1.02 Anton,Impact,sans-serif;margin:0;letter-spacing:.01em;text-wrap:balance}.head .lede{color:var(--mute);margin:10px 0 0;max-width:58ch}
+.btn{display:inline-flex;align-items:center;font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;text-decoration:none}
+.acts .go{background:#ee2a7b;border-color:#ee2a7b;color:#fff}
+.help{list-style:none;padding:0;margin:12px 0 0;font-size:13.5px;color:var(--mute);display:grid;gap:4px;max-width:62ch}.help b{color:var(--ink);font-weight:600}.help a{color:inherit}
+.tip{font-size:13px;color:var(--mute);margin:8px 0 0}
+.make{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.make h2{font:400 24px/1.1 Anton,Impact,sans-serif;letter-spacing:.01em;margin:0 0 12px}
+.step{display:flex;align-items:center;gap:8px;font-weight:600;margin:0 0 8px}.step b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px}.step i{font-style:normal;font-weight:400;color:var(--mute);font-size:13.5px}
+#place{display:block;width:100%;flex:none}
+.sub{font-size:13.5px;color:var(--mute);margin:6px 0 16px}.make .sub:last-child{margin-bottom:0}
+.up{border-style:solid;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.folder{text-decoration:underline;cursor:pointer;color:var(--ink)}.folder input{display:none}
+@media (pointer:coarse){.folder{display:none}}
+.samples{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 0}
+#status:empty{display:none}
+@media(max-width:760px){.wrap{--pw:min(100%,calc((100svh - 2 * var(--pad) - 44px) * 9 / 16));grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "player" "ctl" "lede" "side";grid-template-rows:none;row-gap:12px}
+  .head{display:contents}.head h1{grid-area:title;font-size:26px;line-height:32px;text-align:center}.head .lede{grid-area:lede;margin:0}.player{position:static}.phone{max-width:none}}
 </style>
 <div class="wrap">
-  <div>
+  <header class="head">
+    <h1>Turn your photos into a story</h1>
+    <p class="lede">Pick the photos from a trip or an event and get back an Instagram-style story: the best frames, colour edits, collages and big titles, ready to post. Your photos stay on this device.</p>
+  </header>
+  <div class="player">
     <div class="phone" id="phone">
       <div class="bars" id="bars"></div>
       <div class="hd"><div class="av"><span>A</span></div><div>archive <small id="sttl">· Summer, on film</small></div></div>
@@ -94,22 +120,35 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
       <div class="load" id="load">Developing the film…</div>
     </div>
   </div>
-  <div class="side">
-    <h1>Your camera roll, cut into a story by AI</h1>
-    <p class="lede">Claude looks at the whole archive, picks the frames, chooses an edit for each, writes the words and lays out collages. The browser does the actual editing: colour grades that make the colours pop, collages, polaroids, a photo mosaic and big titles. The untouched originals sit beside each slide. No generated images; every pixel comes from the real photos.</p>
+  <div class="ctl">
     <div class="acts">
-      <button class="go" id="ask" disabled>Connecting to Claude…</button>
-      <button id="share" title="Saves every slide as a 1080×1920 picture: share them to Drive, Photos or Instagram">Save / share</button>
-      <button id="replay">Replay story</button>
-      <button id="remix" title="A new automatic cut from the same photos, no AI">Remix</button>
-      <button id="reel" title="Downloads story.json and one PNG per slide, for reel/story_to_reel.py">Export for reel</button>
-      <span class="samp" role="group" aria-label="Sample archive"><button type="button" data-a="jaisalmer" aria-pressed="true">Jaisalmer</button><button type="button" data-a="apollo" aria-pressed="false">Apollo 11</button><button type="button" data-a="kodak" aria-pressed="false">Kodak film</button></span>
+      <button class="go" id="ask" hidden>✨ Let Claude direct a new story</button>
+      <a class="go btn" id="toclaude" hidden href="https://claude.ai/artifact/HkS6zjRrA3824HGcyTZSwu" target="_blank" rel="noopener">✨ Let Claude direct it</a>
+      <button id="remix">↻ Remix</button>
+      <button id="share">Save pictures</button>
+      <button id="video">Save video</button>
+      <button id="reel" hidden title="Downloads story.json and one PNG per slide, for reel/story_to_reel.py">Export for reel</button>
     </div>
-    <div class="acts mine">
-      <label class="up">Use my photos<input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
-      <label class="up">Scan a folder<input id="folder" type="file" webkitdirectory multiple></label>
-      <input id="place" type="text" maxlength="40" placeholder="Where was this? e.g. Jaisalmer" aria-label="Where were these photos taken (optional)">
-    </div>
+    <ul class="help">
+      <li id="h-ask" hidden><b>✨ Claude directs:</b> Claude looks at every photo and makes its own story: which frames, which edits, the layouts and the words. It runs on your Claude account.</li>
+      <li id="h-to" hidden><b>✨ Claude directs:</b> on <a href="https://claude.ai/artifact/HkS6zjRrA3824HGcyTZSwu" target="_blank" rel="noopener">the claude.ai version</a> of this page, Claude looks at every photo and makes its own story (needs a Claude account).</li>
+      <li><b>↻ Remix:</b> a fresh cut of the same photos, with different frames, layouts and titles each time. Instant, no AI. Keep pressing until you like one.</li>
+      <li><b>Save pictures:</b> every slide as a 1080×1920 picture, the size of an Instagram story, <span id="h-save">to your phone's share sheet (Drive, Photos, Instagram) or as one zip</span>.</li>
+      <li><b>Save video:</b> the story as it plays, as one video (no music). It takes as long as the story.</li>
+    </ul>
+    <p class="tip">On the story: tap the right side for the next slide, the left side to go back, hold to pause.</p>
+  </div>
+  <div class="side">
+    <section class="make">
+      <h2>Make one from your photos</h2>
+      <label class="step" for="place"><b>1</b> Where are they from? <i>optional</i></label>
+      <input id="place" type="text" maxlength="40" placeholder="e.g. Goa, Diwali 2024, Mira's wedding" aria-describedby="place-sub">
+      <p class="sub" id="place-sub">Becomes the story's title. Fill it in before you add the photos.</p>
+      <p class="step"><b>2</b> Add your photos</p>
+      <label class="up">Choose photos<input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+      <p class="sub">About 20 photos make one story. Choose a few hundred and it finds the best moments first. <label class="folder">Or pick a whole folder.<input id="folder" type="file" webkitdirectory multiple></label></p>
+    </section>
+    <p class="samples">No photos handy? Try a sample: <span class="samp" role="group" aria-label="Sample archive"><button type="button" data-a="jaisalmer" aria-pressed="true">Jaisalmer</button><button type="button" data-a="apollo" aria-pressed="false">Apollo 11</button><button type="button" data-a="kodak" aria-pressed="false">Kodak film</button></span></p>
     <div id="status" role="status"></div>
     <section id="moments" hidden></section>
     <div class="note" aria-live="polite">
@@ -121,7 +160,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
       <h2 class="og">Originals in this slide</h2>
       <div class="orig" id="orig"></div>
     </div>
-    <p class="how"><b>How it works:</b> on claude.ai, one small contact sheet of the archive goes to Claude under the viewer's own account. Claude returns a story plan (frames, edit, layout, words). The full photos never leave the page; edits and layouts are drawn on canvas here. Sample archives: 24 photos of Jaisalmer by Wikimedia Commons photographers (credited below), or the 24 Kodak PhotoCD test scans (1990s film, free for any use). Tap the right side of the story to skip, left to go back, hold to pause.</p>
+    <p class="how"><b>How it works:</b> the page edits the real photos in your browser: colour grades, collages, polaroids, a photo mosaic, titles. Nothing is generated and nothing is uploaded. The original photos sit beside each slide. <span id="how-claude">With ✨ Claude directs (on claude.ai), one small contact sheet of the photos goes to Claude under your own account; Claude sends back the plan and the page draws it.</span></p>
     <details class="cred" id="cred" hidden><summary>Photo credits</summary><ol id="credl"></ol><p>Slides made from CC BY-SA photos are shared under CC BY-SA too.</p></details>
   </div>
 </div>
@@ -417,10 +456,9 @@ let ht,held=false;const tap=d=>()=>{if(held){held=false;return}go(idx+d)};
 $('#tl').addEventListener('click',tap(-1));$('#tr').addEventListener('click',tap(1));
 const ph=$('#phone');ph.addEventListener('pointerdown',()=>{held=false;ht=setTimeout(()=>{paused=true;held=true},250)});['pointerup','pointerleave','pointercancel'].forEach(e=>ph.addEventListener(e,()=>{clearTimeout(ht);paused=false}));
 document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(idx+1);if(e.key==='ArrowLeft')go(idx-1)});
-$('#replay').addEventListener('click',()=>{if(MINE){go(0);return}build(JSON.parse(document.getElementById(ARCH[A].saved).textContent));status('Showing the saved story.')});
 /* reel export (reel/export.js): the slides as drawn, for the music renderer */
 window.archiveStory=()=>story;
-if(typeof claude!=='undefined')$('#reel').hidden=true;   // claude.ai pages cannot save files without the downloads capability
+$('#reel').hidden=typeof claude!=='undefined'||!/[?&]reel\b/.test(location.search);   // the music-reel export (needs the Beats repo): only with ?reel in the address
 $('#reel').addEventListener('click',async()=>{if(!story||!window.ArchiveReel){status('The reel export did not load.',true);return}status('Saving story.json and the slide PNGs…');
   try{const m=await ArchiveReel.download(story);status(`Saved ${m.slides.length} slides. Put them in one folder and run reel/story_to_reel.py on it.`)}catch(_){status('Could not export this story.',true)}});
 /* save / share: every slide as a 1080x1920 JPEG, to the phone's share sheet (Drive, Photos, Instagram), else one zip */
@@ -444,9 +482,9 @@ let SHARE=null;   // the slide files of the story last prepared
 async function slideFiles(){if(SHARE&&SHARE.story===story)return SHARE.files;const els=[...document.querySelectorAll('#slides .slide')],b=slug(story.title),files=[];
   for(let i=0;i<els.length;i++)files.push(new File([await jpeg(still(els[i]))],`${b}-${String(i+1).padStart(2,'0')}.jpg`,{type:'image/jpeg'}));SHARE={story,files};return files}
 /* on claude.ai the page cannot reach the share sheet or a download link: it saves one zip through the downloads capability (in the iOS app that opens the share sheet) */
-let DL=null;const shareLabel=()=>DL?'Save story':'Save / share';
-if(typeof claude!=='undefined'){$('#share').hidden=true;(async()=>{try{DL=await claude.use('downloads')}catch(_){}
-  if(DL){const b=$('#share');b.textContent=shareLabel();b.title='Saves every slide as a 1080×1920 picture, all in one zip';b.hidden=false}})()}
+let DL=null;const shareLabel=()=>'Save pictures';
+if(typeof claude!=='undefined'){$('#share').hidden=$('#video').hidden=true;$('#h-save').textContent='all in one zip';(async()=>{try{DL=await claude.use('downloads')}catch(_){}
+  if(DL){$('#share').hidden=$('#video').hidden=false}})()}
 let sharing=false;
 $('#share').addEventListener('click',async()=>{if(!story||sharing)return;const btn=$('#share'),ready=SHARE&&SHARE.story===story;btn.textContent=shareLabel();let files;
   try{if(!ready)status('Getting the slides ready…');sharing=true;files=await slideFiles()}catch(_){status('Could not export this story.',true);return}finally{sharing=false}
@@ -461,6 +499,39 @@ $('#share').addEventListener('click',async()=>{if(!story||sharing)return;const b
   const extra=!MINE&&CREDITS.length?[new File([CREDITS.map((c,i)=>`#${i+1} ${c.author}, ${c.licence}, ${c.source}`).join('\n')+'\n'],'credits.txt',{type:'text/plain'})]:[];
   const url=URL.createObjectURL(await zipOf([...files,...extra])),a=document.createElement('a');a.href=url;a.download=slug(story.title)+'.zip';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
   status(`Saved ${files.length} slides in ${a.download}. Unzip it, or upload it to Drive as it is.`)});
+/* save video: the story drawn frame by frame as it plays (zoom, pan, wipe, cross-fade), recorded in real time with MediaRecorder */
+const ease=(t,io)=>{t=Math.min(1,Math.max(0,t));return io?t*t*(3-2*t):1-(1-t)*(1-t)};   // io: ease-in-out, else ease-out
+function frameOf(el,t,x,W,H){const z=1.07-.07*ease(t/6000);
+  el.querySelectorAll('canvas').forEach(v=>{x.save();if(v.classList.contains('kb')){x.translate(W/2,H/2);x.scale(z,z);x.translate(-W/2,-H/2)}
+    if(v.classList.contains('pan')){const w=Math.round(v.height*W/H);x.drawImage(v,ease(t/5600,1)*(v.width-w),0,w,v.height,0,0,W,H)}
+    else if(v.classList.contains('aft')){const q=ease((t-900)/2600,1);if(q>0)x.drawImage(v,0,0,v.width*q,v.height,0,0,W*q,H)}
+    else x.drawImage(v,0,0,W,H);x.restore()});
+  const tag=el.querySelector('.tag');if(tag){const k=W/420;x.font=`600 ${13*k}px Inter`;x.textAlign='center';const w=x.measureText(tag.textContent).width+24*k,Y=H-22*k-14*k;
+    x.fillStyle='#000a';x.beginPath();x.roundRect(W/2-w/2,Y-14*k,w,28*k,14*k);x.fill();x.fillStyle='#fff';x.fillText(tag.textContent,W/2,Y+5*k)}}
+async function recordStory(onp){const W=1080,H=1920,c=mk(W,H),x=c.getContext('2d'),els=[...document.querySelectorAll('#slides .slide')],FADE=450,total=els.length*DUR;
+  const type=['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));if(!type)throw new Error('no recorder');
+  const draw=t=>{const i=Math.min(els.length-1,Math.floor(t/DUR)),lt=t-i*DUR;x.globalAlpha=1;x.fillStyle='#000';x.fillRect(0,0,W,H);
+    if(i>0&&lt<FADE){x.globalAlpha=1-lt/FADE;frameOf(els[i-1],DUR,x,W,H);x.globalAlpha=lt/FADE}frameOf(els[i],lt,x,W,H);x.globalAlpha=1};
+  draw(0);const stream=c.captureStream(30),rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6}),parts=[];rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+  const stopped=new Promise(ok=>rec.onstop=ok);rec.start(1000);const t0=performance.now();
+  await new Promise(ok=>{const step=()=>{const t=performance.now()-t0;if(t>=total){ok();return}draw(t);onp(t,total);requestAnimationFrame(step)};requestAnimationFrame(step)});
+  draw(total-1);rec.stop();await stopped;stream.getTracks().forEach(k=>k.stop());const mp4=type.startsWith('video/mp4');
+  return new File([new Blob(parts,{type:mp4?'video/mp4':'video/webm'})],`${slug(story.title)}.${mp4?'mp4':'webm'}`,{type:mp4?'video/mp4':'video/webm'})}
+let VIDEO=null,recording=false;
+$('#video').addEventListener('click',async()=>{if(!story||recording)return;const btn=$('#video');btn.textContent='Save video';let file=VIDEO&&VIDEO.story===story?VIDEO.file:null;
+  if(!file){recording=true;btn.disabled=true;const st=story;
+    try{file=await recordStory((t,n)=>{btn.textContent=`Recording… ${Math.round(t/1000)} / ${Math.round(n/1000)} s`;status('Recording the story as it plays. Keep this page open until it finishes.')});VIDEO={story:st,file}}
+    catch(_){status('This browser cannot record video. Try Chrome, Edge or Safari, or use Save pictures.',true);return}
+    finally{recording=false;btn.disabled=false;btn.textContent='Save video'}}
+  const mb=(file.size/1048576).toFixed(1);
+  if(DL){try{await DL.save({filename:file.name,data:file});status(`Saved ${file.name} (${mb} MB).`)}
+    catch(e){const c=e&&e.code;if(c==='declined')status('Not saved. Press Save video again to save the same video.');else if(c==='rejected_extension'||c==='extension_not_enabled')status('This video format cannot be saved here; use Save pictures.',true);
+      else if(c==='host_unavailable')status('This app cannot save files: open the story in a browser to save it.',true);else status('Could not save the video here.',true)}return}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:story.title});status(`Shared the video (${mb} MB).`);return}
+    catch(e){if(e.name==='AbortError'){status('Not shared. Press Save video to share the same video.');return}if(e.name==='NotAllowedError'){btn.textContent='Share video';status('The video is ready: tap “Share video”.');return}}}
+  const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  status(`Saved ${file.name} (${mb} MB).`)});
 function credits(){const d=$('#cred'),l=$('#credl');l.innerHTML='';d.hidden=MINE||!CREDITS.length;if(d.hidden)return;
   CREDITS.forEach((c,i)=>{const li=document.createElement('li'),a=document.createElement('a');a.href=c.source;a.textContent=c.licence;a.rel='noopener';li.append(`#${i+1} ${c.author}, `,a);l.append(li)})}
 async function loadArchive(key){const a=ARCH[key];A=key;N=a.n;MINE=false;MASK={};MASKED={...a.masked};
@@ -529,13 +600,16 @@ async function useImages(out,o={}){LASTO=o;
   if(out.length<4){status('Need at least 4 photos that open here (JPEG, PNG or WebP; on a Windows laptop HEIC photos will not open).',true);return false}
   IMG=out;N=out.length;MASK={};MASKED={};MINE=true;setMeta(o.meta||[]);FOCUS={};credits();document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed','false'));status('Grading your photos…');await new Promise(z=>setTimeout(z,20));
   tiles();if(o.tiles)TILE=TILE.concat(o.tiles.map(tileOf));
-  build(autoPlan(o));status(`${N} photos loaded. This first cut is automatic; press the pink button for Claude's version.`);return true}
+  build(autoPlan(o));status(`${N} photos loaded. This first cut is automatic: press Remix for another`+(typeof claude!=='undefined'&&!$('#ask').hidden?', or ✨ for Claude’s version.':'.'));return true}
 $('#remix').addEventListener('click',()=>{if(!IMG.length)return;const o=MINE?LASTO:{word:ARCH[A].place,subject:ARCH[A].subject,occasion:ARCH[A].occasion,title:`${ARCH[A].place}, remixed`,coverPhoto:ARCH[A].cover};const st=autoPlan(o);build(st);status(`A new automatic cut (no AI): ${st.slides.map(s=>s.layout).join(' · ')}.`)});
 window.AS={useImages,status,pickEdit,stats,play:st=>build(st),plan:o=>autoPlan(o||{}),shot:(n,w,h,e)=>shot(n,w,h,e),setAdapt:v=>{ADAPT=!!v},photoCount:()=>N};
-$('#files').addEventListener('change',async e=>{
-  const fs=[...e.target.files].slice(0,30);if(!fs.length)return;status(`Reading ${fs.length} photos on this device…`);
+/* one button for photos: up to 30 make a story straight away; more go through the scan (scan.js), which finds the moments first */
+async function direct(list){const fs=list.slice(0,30);status(`Reading ${fs.length} photos on this device…`);
   const out=[];for(const f of fs){try{const b=await createImageBitmap(f),s=Math.min(1,2048/Math.max(b.width,b.height)),c=mk(Math.round(b.width*s),Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);out.push(c)}catch(_){}}
-  useImages(out)});
+  return useImages(out)}
+$('#files').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+  if(fs.length<=30||!window.ASScan){if(fs.length>30)status('Using the first 30 photos.');await direct(fs);return}
+  let n=0;try{n=await ASScan.run(fs)}catch(_){}if(!n){$('#moments').hidden=true;status('These photos carry no dates to sort them by, so the story uses the first 30.');await direct(fs)}});
 
 /* ---- Claude as art director ---- */
 function sheet(){const cols=6,cw=200,ch=134,c=mk(cols*cw,Math.ceil(IMG.length/cols)*ch),x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);IMG.forEach((im,i)=>{const X=(i%cols)*cw,Y=Math.floor(i/cols)*ch;coverF(x,im,X+2,Y+2,cw-4,ch-4);const lab=labelOf(i+1)?`${i+1} · ${labelOf(i+1)}`:String(i+1);x.font='bold 17px sans-serif';x.fillStyle='#000';x.fillRect(X+2,Y+2,x.measureText(lab).width+10,22);x.fillStyle='#ffd34d';x.fillText(lab,X+6,Y+19)});return new Promise(ok=>c.toBlob(ok,'image/jpeg',.85))}
@@ -565,16 +639,17 @@ function clean(j){const ok=Object.keys(LIMIT);const slides=(j.slides||[]).filter
   if(slides.length<3)throw new Error('short');slides.push({layout:'end',photos:[],note:'Closing card: a filmstrip of the frames the story used.'});return {title:String(j.title||'Archive story').slice(0,30),slides}}
 let sample=null;const ask=$('#ask');
 (async()=>{try{sample=await claude.use('sample')}catch(_){}
-  if(!sample){ask.textContent='Live mode unavailable here';return}
-  try{const l=await sample.limits();if(!l||!l.images){ask.textContent='Live mode unavailable here';return}}catch(_){}
-  ask.disabled=false;ask.textContent='Let Claude direct a new story'})();
+  if(!sample)return;
+  try{const l=await sample.limits();if(!l||!l.images)return}catch(_){}
+  ask.hidden=false;$('#h-ask').hidden=false})();
+if(typeof claude==='undefined'){$('#toclaude').hidden=false;$('#h-to').hidden=false}
 let busy=null;
 ask.addEventListener('click',async()=>{if(busy){busy.abort();return}busy=new AbortController();ask.textContent='Stop';
   try{status('Claude is looking at the archive…');const blob=await sheet();
     const r=await sample(PROMPT(),{images:[blob],modelTier:'default',signal:busy.signal,onText:({text})=>status(`Claude is planning slides… ${(text.match(/"layout"/g)||[]).length} so far`)});
     const t=r.text||'';const st=clean(JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)));status('Developing Claude’s story…');await new Promise(z=>setTimeout(z,30));build(st);status(`New story from Claude: “${st.title}”, ${st.slides.length} slides.`)}
   catch(e){if(e&&e.name==='AbortError')status('Stopped.');else if(e&&e.code==='rate_limited')status('Claude is busy right now; try again in a minute.',true);else if(e&&e.code==='not_granted')status('Claude access was not granted. The saved story still plays.',true);else status('Could not read that plan. Try again; the saved story still plays.',true)}
-  finally{busy=null;ask.textContent='Let Claude direct another story'}});
+  finally{busy=null;ask.textContent='✨ Let Claude direct another story'}});
 
 (async()=>{
   try{await Promise.all([document.fonts.load('100px Anton'),document.fonts.load('60px Caveat'),document.fonts.load('600 30px Inter')])}catch(_){}

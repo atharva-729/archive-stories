@@ -13,7 +13,7 @@ A camera roll or photo archive goes in; an edited, Instagram-style story comes o
 ## Layout
 
 - `index.html`: the whole app. Story player; `L` holds the slide layouts (depth, beforeafter, polaroids, grid4, stack2, mosaic, pan, filmstrip, palette, split, detail, postcard, huestrip, cover, years, number, end); `PRESET` + `grade()` the edits (adaptive strength); `pickEdit()` matches an edit to each photo; `autoPlan()` / `occasionPlan()` build a story with no AI; `PROMPT()` + `clean()` ask Claude for a story plan (works only when the page runs on claude.ai); `ARCH` lists the sample archives (Jaisalmer, Apollo 11, Kodak) with focus points, masks and saved stories (`<script type="application/json" id="saved-…">`).
-- `scan.js`, `scan-worker.js`: "Scan a folder": EXIF and embedded thumbnails in workers → moments → picks with reasons.
+- `scan.js`, `scan-worker.js`: the scan behind "Choose photos" (over 30 photos) and "pick a whole folder": EXIF and embedded thumbnails in workers → moments → picks with reasons.
 - `ml/`, `vendor/transformers/`: on-device CLIP (aesthetics, people, scene tags) for the scan. Model weights load from the Hugging Face hub when `models/` is absent.
 - `reel/`: export a story as a music-cut MP4 (see `reel/README.md`; needs the user's separate Beats repo).
 - `tools/`: rebuild sample archives (`fetch_commons_sample.py`, `fetch_nasa_sample.py`), sky masks (`make_sky_masks.py`), the synthetic test roll (`make_test_roll.py`), CLIP prompt embeddings (`build-clip-text.html`).
