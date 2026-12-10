@@ -443,12 +443,21 @@ async function zipOf(files){const parts=[],cen=[],enc=new TextEncoder(),now=new 
 let SHARE=null;   // the slide files of the story last prepared
 async function slideFiles(){if(SHARE&&SHARE.story===story)return SHARE.files;const els=[...document.querySelectorAll('#slides .slide')],b=slug(story.title),files=[];
   for(let i=0;i<els.length;i++)files.push(new File([await jpeg(still(els[i]))],`${b}-${String(i+1).padStart(2,'0')}.jpg`,{type:'image/jpeg'}));SHARE={story,files};return files}
-if(typeof claude!=='undefined')$('#share').hidden=true;   // claude.ai pages cannot save or share files
+/* on claude.ai the page cannot reach the share sheet or a download link: it saves one zip through the downloads capability (in the iOS app that opens the share sheet) */
+let DL=null;const shareLabel=()=>DL?'Save story':'Save / share';
+if(typeof claude!=='undefined'){$('#share').hidden=true;(async()=>{try{DL=await claude.use('downloads')}catch(_){}
+  if(DL){const b=$('#share');b.textContent=shareLabel();b.title='Saves every slide as a 1080×1920 picture, all in one zip';b.hidden=false}})()}
 let sharing=false;
-$('#share').addEventListener('click',async()=>{if(!story||sharing)return;const btn=$('#share'),ready=SHARE&&SHARE.story===story;btn.textContent='Save / share';let files;
+$('#share').addEventListener('click',async()=>{if(!story||sharing)return;const btn=$('#share'),ready=SHARE&&SHARE.story===story;btn.textContent=shareLabel();let files;
   try{if(!ready)status('Getting the slides ready…');sharing=true;files=await slideFiles()}catch(_){status('Could not export this story.',true);return}finally{sharing=false}
   if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,title:story.title});status(`Shared ${files.length} slides.`);return}
     catch(e){if(e.name==='AbortError'){status('Not shared.');return}if(e.name==='NotAllowedError'&&!ready){btn.textContent='Tap to share';status(`${files.length} slides are ready: tap “Tap to share”.`);return}}}
+  if(DL){const name=slug(story.title)+'.zip';
+    try{const extra=!MINE&&CREDITS.length?[new File([CREDITS.map((c,i)=>`#${i+1} ${c.author}, ${c.licence}, ${c.source}`).join('\n')+'\n'],'credits.txt',{type:'text/plain'})]:[];
+      sharing=true;status(`Saving ${files.length} slides…`);await DL.save({filename:name,data:await zipOf([...files,...extra])});status(`Saved ${files.length} slides in ${name}. Unzip it, or upload it to Drive as it is.`)}
+    catch(e){const c=e&&e.code;if(c==='declined')status('Not saved.');else if(c==='rate_limited')status('A save is already waiting for an answer; try again in a moment.',true);
+      else if(c==='host_unavailable')status('This app cannot save files: open the story in a browser to save it.',true);else status('Could not save the slides here.',true)}
+    finally{sharing=false}return}
   const extra=!MINE&&CREDITS.length?[new File([CREDITS.map((c,i)=>`#${i+1} ${c.author}, ${c.licence}, ${c.source}`).join('\n')+'\n'],'credits.txt',{type:'text/plain'})]:[];
   const url=URL.createObjectURL(await zipOf([...files,...extra])),a=document.createElement('a');a.href=url;a.download=slug(story.title)+'.zip';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
   status(`Saved ${files.length} slides in ${a.download}. Unzip it, or upload it to Drive as it is.`)});
