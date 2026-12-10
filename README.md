@@ -22,7 +22,7 @@ index.html                 the whole app (player, layouts, edit presets, auto pl
 img/jaisalmer/p01..p24.jpg default sample: 24 Jaisalmer photos from Wikimedia Commons (CC BY / BY-SA; credits.json beside them)
 img/p01..p24.jpg           second sample: Kodak PhotoCD 24 test images (free for any use; only 500 px, so they look soft)
 mask/pNN.png               hand-checked sky masks for 6 sample photos (title-behind-landscape effect)
-mask/jaisalmer/pNN.png     sky masks for 4 Jaisalmer photos (the fort, ramparts, haveli)
+mask/jaisalmer/pNN.png     sky masks for 2 Jaisalmer photos (the fort on its hill, the ramparts)
 tools/fetch_commons_sample.py, tools/jaisalmer_picks.json   rebuild the Jaisalmer set and its credits
 scan.js, scan-worker.js    Phase A: "Scan a folder" -> moments -> picks with reasons (runs on the device, in workers)
 tools/make_sky_masks.py    rebuilds those masks (opencv + numpy + pillow); run from the repo root
@@ -182,6 +182,10 @@ Show:
 Each photo is read on the device (brightness, contrast, saturation, how much is water/sky, warm stone, skin, sunset reds) and gets the grade that suits it, with the reason shown in the notes panel ("Why teal: water or sky fills 45% of the frame…"). A collage gets one shared grade, the one most of its photos call for. Grades also adapt their strength to the photo: less colour boost on photos that are already vivid, less contrast on contrasty ones, dark or bright frames pulled halfway to a normal exposure. The automatic cut and the scan's stories use `edit:"auto"`; Claude can choose `auto` or name an edit itself.
 
 Checked with the LAION aesthetic score (a weak judge of grading, used as a guard): the matched edit beats the average preset on 19/24 Jaisalmer photos and 22/24 Kodak photos, and lifts the Kodak set from 5.49 to 5.92 on average (Jaisalmer: 5.89 → 5.93). Over-saturated ("neon") pixels fell from 6.8% to 2.9% on the Jaisalmer set.
+
+## More slide types and Remix (done 10 Dec 2026)
+
+Beyond depth, before/after, polaroids, grid, stack and mosaic, a story can now use: **pan** (a wide photo panned across the frame, nothing cropped away), **filmstrip** (a contact-sheet strip with the keeper circled in grease pencil), **palette** (the photo and its five colours), **split** (two photos on one diagonal: day/night, then/now), **detail** (a magnifier on the most detailed part, found automatically), **postcard** (photo, stamp cut from another photo, postmark with the place), **huestrip** (every photo squeezed into one line of its colours, sorted into a spectrum) and **cover** (a magazine cover). The automatic cut picks a different mix each time, chosen for what the photos suit (the widest photo pans, the most colourful gets a palette, the brightest and darkest share a split); **Remix** makes a new one from the same photos with no AI. Claude knows all of them when it directs.
 
 ## Phase 5 (later, pick one)
 

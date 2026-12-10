@@ -32,6 +32,8 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .slide.on{opacity:1}
 .slide canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .slide.on .kb{animation:kb 6s ease-out both}
+.slide canvas.pan{right:auto;width:auto;max-width:none}.slide.on canvas.pan{animation:pan 5.6s ease-in-out both}
+@keyframes pan{from{transform:translateX(0)}to{transform:translateX(calc(var(--pan) * -1))}}
 @keyframes kb{from{transform:scale(1.07)}to{transform:scale(1)}}
 .slide .aft{clip-path:inset(0 100% 0 0)}
 .slide.on .aft{animation:wipe 2.6s .9s ease-in-out forwards}
@@ -98,6 +100,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
     <div class="acts">
       <button class="go" id="ask" disabled>Connecting to Claude…</button>
       <button id="replay">Replay story</button>
+      <button id="remix" title="A new automatic cut from the same photos, no AI">Remix</button>
       <button id="reel" title="Downloads story.json and one PNG per slide, for reel/story_to_reel.py">Export for reel</button>
       <span class="samp" role="group" aria-label="Sample archive"><button type="button" data-a="jaisalmer" aria-pressed="true">Jaisalmer</button><button type="button" data-a="kodak" aria-pressed="false">Kodak film</button></span>
     </div>
@@ -128,8 +131,8 @@ const $=s=>document.querySelector(s);
 /* sample archives: Jaisalmer (Wikimedia Commons, credited) is the default; the Kodak film scans are the original set.
    masked: photos with a hand-checked sky mask (title behind the scene) and where to centre the 9:16 crop */
 const ARCH={
- jaisalmer:{dir:'img/jaisalmer/',mask:'mask/jaisalmer/',n:24,masked:{1:.62,2:.72,4:.5,6:.5},saved:'saved-jaisalmer',credits:'img/jaisalmer/credits.json'},
- kodak:{dir:'img/',mask:'mask/',n:24,masked:{3:.3,6:.4,12:.55,20:.04,21:.42,22:.36},saved:'saved'}};
+ jaisalmer:{place:'Jaisalmer',dir:'img/jaisalmer/',mask:'mask/jaisalmer/',n:24,masked:{2:.72,4:.5},saved:'saved-jaisalmer',credits:'img/jaisalmer/credits.json'},
+ kodak:{place:'Summer',dir:'img/',mask:'mask/',n:24,masked:{3:.3,6:.4,12:.55,20:.04,21:.42,22:.36},saved:'saved'}};
 let A='jaisalmer',N=24,IMG=[],MASK={},MASKED={},MINE=false,CREDITS=[];
 const SW=720,SH=1280,DUR=5500;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -156,7 +159,7 @@ function grade(c,name){
     sm/=k;lm/=k;const sd=Math.sqrt(Math.max(0,l2/k-lm*lm));
     if(p.sat)satK=Math.max(.4,Math.min(1,1-(sm-.3)*1.8));
     if(p.con>1)conK=Math.max(.3,Math.min(1,(74-sd)/30));
-    let e=Math.log(118/255)/Math.log(Math.min(235,Math.max(25,lm))/255);e=1+(Math.max(.7,Math.min(1.4,e))-1)*.5;
+    let e=Math.log(118/255)/Math.log(Math.min(235,Math.max(25,lm))/255);e=lm<75?1:1+(Math.max(.7,Math.min(1.4,e))-1)*.5;   // a night shot stays a night shot
     if(Math.abs(e-1)>.02){lut=new Uint8ClampedArray(256);for(let v=0;v<256;v++)lut[v]=255*Math.pow(v/255,e)}}
   const con=1+(p.con-1)*conK;
   for(let i=0;i<d.length;i+=4){let r=d[i],g=d[i+1],b=d[i+2];if(lut){r=lut[r];g=lut[g];b=lut[b]}const l=.299*r+.587*g+.114*b;
@@ -183,7 +186,7 @@ function stats(n){const im=IMG[n-1];if(STAT.has(im))return STAT.get(im);const w=
   const mean=L/T,st={mean,std:Math.sqrt(Math.max(0,L2/T-mean*mean)),sat:S/T,blue:blue/T,warm:warm/T,skin:skin/T,red:red/T};STAT.set(im,st);return st}
 const pct=v=>Math.round(v*100)+'%';
 function pickEdit(n){const s=stats(n);
-  if(s.mean<70)return s.sat>.3?['punchy','a low-light frame: lift the shadows and keep the lights vivid']:['mono','dark and nearly colourless: black and white suits it'];
+  if(s.mean<70)return s.sat>.3?['punchy','a night or low-light frame: keep it dark, make the lights glow']:['mono','dark and nearly colourless: black and white suits it'];
   if(s.warm+s.red>.35&&s.sat>.42&&s.blue<.06&&s.mean<135)return ['golden','sunset or lamp-lit colour with no blue sky: warm the highlights and deepen the shadows'];
   if(s.blue>.3)return ['teal',`water or sky fills ${pct(s.blue)} of the frame: teal-and-gold pulls it apart from the warm parts`];
   if(s.blue>.12&&s.warm>.2)return ['teal',`warm stone (${pct(s.warm)}) against blue sky (${pct(s.blue)}): teal-and-gold makes the two pop apart`];
@@ -264,7 +267,103 @@ const L={
    x.fillStyle='#f3ead9';x.textAlign='center';fit(x,story.title.toUpperCase(),SW*.88,90);x.fillText(story.title.toUpperCase(),SW/2,SAFE_B-80);x.font='600 54px Caveat';x.fillStyle='#ee7aa8';x.fillText('that’s a wrap',SW/2,SAFE_B-30);
    if(!MINE&&CREDITS.length){x.font='500 17px Inter';x.fillStyle='#8f8578';x.fillText('Photos: Wikimedia Commons contributors, CC BY / CC BY-SA',SW/2,SAFE_B-2)}return {cv:[c]}}
 };
-const LIMIT={depth:1,beforeafter:1,polaroids:3,grid4:4,stack2:2,mosaic:1};
+/* ---- more slide types: all drawn from the real photos, nothing generated ---- */
+const lumOf=p=>.299*p[0]+.587*p[1]+.114*p[2];
+const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('').toUpperCase();
+/* the 5 main colours of what you see (the graded photo), by k-means, darkest first */
+function palette5(c){const w=64,h=Math.max(8,Math.round(64*c.height/c.width)),t=mk(w,h),x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,w,h);const d=x.getImageData(0,0,w,h).data,P=[];for(let i=0;i<d.length;i+=4)P.push([d[i],d[i+1],d[i+2]]);
+  const srt=[...P].sort((a,b)=>lumOf(a)-lumOf(b));let C=[.08,.3,.5,.7,.92].map(q=>[...srt[Math.floor(q*(srt.length-1))]]);
+  for(let it=0;it<12;it++){const S=C.map(()=>[0,0,0,0]);for(const p of P){let bi=0,bd=1e9;C.forEach((q,i)=>{const dd=(q[0]-p[0])**2+(q[1]-p[1])**2+(q[2]-p[2])**2;if(dd<bd){bd=dd;bi=i}});const s=S[bi];s[0]+=p[0];s[1]+=p[1];s[2]+=p[2];s[3]++}C=C.map((q,i)=>S[i][3]?[S[i][0]/S[i][3],S[i][1]/S[i][3],S[i][2]/S[i][3]]:q)}
+  return C.sort((a,b)=>lumOf(a)-lumOf(b))}
+/* where the detail is: the cell with the most fine texture, within the part of the photo that a 9:16 crop shows */
+function detailSpot(n){const im=IMG[n-1],w=160,h=Math.max(8,Math.round(160*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++)g[i]=lumOf([d[i*4],d[i*4+1],d[i*4+2]]);
+  const vis=Math.min(1,(h*SW/SH)/w),x0=(1-vis)/2,G=6;let best=null,bv=-1;
+  for(let gy=1;gy<G-1;gy++)for(let gx=0;gx<G;gx++){const u=x0+(gx+.5)/G*vis,v=(gy+.5)/G;let e=0;const cx=Math.round(u*w),cy=Math.round(v*h),r=Math.round(Math.min(w*vis,h)/G/2);
+    for(let y=Math.max(1,cy-r);y<Math.min(h-1,cy+r);y++)for(let X=Math.max(1,cx-r);X<Math.min(w-1,cx+r);X++){const i=y*w+X,L=4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w];e+=L*L}
+    if(e>bv){bv=e;best=[u,v]}}
+  return best||[.5,.5]}
+/* a photo's hue for sorting (saturation-weighted circular mean); grey photos sort last */
+function hueOf(n){const im=IMG[n-1],c=mk(32,32),x=c.getContext('2d',{willReadFrequently:true});coverF(x,im,0,0,32,32);const d=x.getImageData(0,0,32,32).data;let sx=0,sy=0,sw=0;
+  for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],M=Math.max(r,g,b),m=Math.min(r,g,b);if(M===m)continue;const s=(M-m)/M;let h=M===r?((g-b)/(M-m)+6)%6:M===g?(b-r)/(M-m)+2:(r-g)/(M-m)+4;h*=Math.PI/3;sx+=Math.cos(h)*s;sy+=Math.sin(h)*s;sw+=s}
+  const sat=sw/(d.length/4);return sat<.12?10+lumOf([128,128,128]):((Math.atan2(sy,sx)+2*Math.PI)%(2*Math.PI))}
+function arcText(x,txt,cx,cy,r,mid,inside){x.save();x.translate(cx,cy);const chars=[...txt],ws=chars.map(ch=>x.measureText(ch).width),tot=ws.reduce((a,b)=>a+b,0);let a=mid-(inside?-1:1)*tot/r/2;
+  chars.forEach((ch,i)=>{const da=ws[i]/r;a+=(inside?-1:1)*da/2;x.save();x.rotate(a);x.translate(0,inside?r:-r);if(inside)x.rotate(Math.PI);x.fillText(ch,0,0);x.restore();a+=(inside?-1:1)*da/2});x.restore()}
+const stampDate=()=>new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}).toUpperCase();
+function titleTop(x,w,cap,color='#fff'){if(w){x.fillStyle=color;x.textAlign='center';x.shadowColor='rgba(0,0,0,.4)';x.shadowBlur=24;const fs=fit(x,w,SW*.9,cap);x.fillText(w,SW/2,SAFE_T-14+fs*.92);x.shadowBlur=0;return fs}return 0}
+
+Object.assign(L,{
+ /* a wide photo slides across the frame so the whole of it is seen; the title stays put on a separate layer */
+ pan(s){const n=s.photos[0],im=IMG[n-1],asp=Math.max(im.width/im.height,SW/SH),Wl=Math.round(SH*asp),c=mk(Math.round(Wl*K),Math.round(SH*K));
+   c.getContext('2d').drawImage(shot(n,Wl,SH,s.edit),0,0,c.width,c.height);c.classList.add('pan');c.style.setProperty('--pan',`${((1-SW/Wl)*100).toFixed(2)}%`);
+   const o=mkL(SW,SH),x=o.getContext('2d'),g=x.createLinearGradient(0,0,0,SH*.4);g.addColorStop(0,'rgba(0,0,0,.5)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,SW,SH*.4);
+   const fs=titleTop(x,(s.word||'').toUpperCase(),240);if(s.caption){x.font='600 28px Inter';x.fillStyle='#fff';x.textAlign='center';x.fillText(s.caption,SW/2,SAFE_T+fs+26)}
+   return {cv:[c,o]}},
+ /* a strip of film from the contact sheet, with the keeper circled in red grease pencil */
+ filmstrip(s){const c=mkL(SW,SH),x=c.getContext('2d');x.fillStyle='#0f0d0b';x.fillRect(0,0,SW,SH);
+   const ps=s.photos.slice(0,4),order=[ps[1],ps[0],ps[2],ps[3]].filter(Boolean),fw=300,fh=200,gap=16,X=170,top=SAFE_T+100,sx=X-44,sw=fw+88;
+   x.fillStyle='#211a14';x.fillRect(sx,top-26,sw,order.length*(fh+gap)+36);x.fillStyle='#e9dcc4';
+   for(let y=top-18;y<top+order.length*(fh+gap);y+=26){x.fillRect(sx+10,y,18,12);x.fillRect(sx+sw-28,y,18,12)}
+   order.forEach((n,i)=>{const y=top+i*(fh+gap);x.drawImage(shot(n,fw,fh,s.edit),X,y,fw,fh);x.save();x.fillStyle='#e8892b';x.font='600 14px Inter';x.translate(sx+sw-36,y+fh/2);x.rotate(Math.PI/2);x.textAlign='center';x.fillText(`${17+i}       ${17+i}A`,0,0);x.restore()});
+   const k=order.indexOf(ps[0]),cy=top+k*(fh+gap)+fh/2,cx=X+fw/2;x.strokeStyle='rgba(222,38,38,.92)';x.lineWidth=7;x.lineCap='round';
+   for(let pass=0;pass<2;pass++){x.beginPath();for(let a=0;a<=Math.PI*2.15;a+=.08){const j=1+.03*Math.sin(a*3+pass*2),px=cx+Math.cos(a)*(fw/2+26)*j,py=cy+Math.sin(a)*(fh/2+22)*j;a?x.lineTo(px,py):x.moveTo(px,py)}x.stroke()}
+   x.fillStyle='rgba(222,38,38,.95)';x.font='600 46px Caveat';x.textAlign='left';x.fillText(s.caption||'this one',sx+sw+8,cy+14);
+   titleTop(x,(s.word||'').toUpperCase(),110,'#f3ead9');return {cv:[c]}},
+ /* the photo and the five colours it is made of */
+ palette(s){const n=s.photos[0],c=mkL(SW,SH),x=c.getContext('2d');x.fillStyle='#f3eee6';x.fillRect(0,0,SW,SH);const ph=720,p=shot(n,SW,ph,s.edit);x.drawImage(p,0,0,SW,ph);
+   const cols=palette5(p),sw=118,gap=14,x0=(SW-5*sw-4*gap)/2,y0=ph+96;
+   const w=(s.word||'').toUpperCase();if(w){x.fillStyle='#1b1714';x.textAlign='center';const fs=fit(x,w,SW*.88,78);x.fillText(w,SW/2,ph+22+fs*.8)}
+   cols.forEach((q,i)=>{const X=x0+i*(sw+gap);x.fillStyle=`rgb(${q.map(Math.round)})`;x.beginPath();x.roundRect?x.roundRect(X,y0+20,sw,150,14):x.rect(X,y0+20,sw,150);x.fill();
+     x.fillStyle='#4a4038';x.font='600 19px Inter';x.textAlign='center';x.fillText(hex(q),X+sw/2,y0+196)});
+   if(s.caption){x.fillStyle='#6b5f54';x.font='500 26px Inter';x.textAlign='center';x.fillText(s.caption,SW/2,y0+236)}return {cv:[c]}},
+ /* two photos on a diagonal: day and night, then and now */
+ split(s){const [a,b]=s.photos,c=mkL(SW,SH),x=c.getContext('2d'),y1=SH*.62,y2=SH*.38;x.drawImage(shot(a,SW,SH,s.edit),0,-SH*.2,SW,SH);   // each photo is shifted so its middle sits in its own half
+   x.save();x.beginPath();x.moveTo(0,y1);x.lineTo(SW,y2);x.lineTo(SW,SH);x.lineTo(0,SH);x.closePath();x.clip();x.drawImage(shot(b||a,SW,SH,s.edit),0,SH*.2,SW,SH);x.restore();
+   x.strokeStyle='#fff';x.lineWidth=6;x.beginPath();x.moveTo(0,y1);x.lineTo(SW,y2);x.stroke();
+   const [la,lb]=(s.caption||'').split('/').map(t=>t.trim());x.font='600 30px Inter';x.fillStyle='#fff';x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=12;
+   if(la){x.textAlign='left';x.fillText(la,36,SAFE_T+40)}if(lb){x.textAlign='right';x.fillText(lb,SW-36,SAFE_B-10)}
+   const w=(s.word||'').toUpperCase();if(w){x.save();x.translate(SW/2,SH/2);x.rotate(Math.atan2(y2-y1,SW));x.textAlign='center';const fs=fit(x,w,SW*.95,150);x.shadowBlur=30;x.fillText(w,0,-14);x.restore()}x.shadowBlur=0;return {cv:[c],kb:true}},
+ /* a magnifier on the most detailed part of the photo */
+ detail(s){const n=s.photos[0],im=IMG[n-1],c=mkL(SW,SH),x=c.getContext('2d');x.drawImage(shot(n,SW,SH,s.edit),0,0,SW,SH);
+   const [u,v]=detailSpot(n),r=Math.max(SW/im.width,SH/im.height),ox=(im.width-SW/r)/2,px=(u*im.width-ox)*r,py=v*im.height*r;
+   const R=170,mx=SW/2,my=py<SH/2?SH*.68:SAFE_T+R+40,zoom=2.6,src=2*R/(r*zoom),z=mk(Math.round(2*R*K),Math.round(2*R*K));
+   z.getContext('2d').drawImage(im,u*im.width-src/2,v*im.height-src/2,src,src,0,0,z.width,z.height);grade(z,s.edit);
+   x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=3;x.beginPath();x.moveTo(px,py);x.lineTo(mx,my);x.stroke();x.beginPath();x.arc(px,py,R/zoom,0,Math.PI*2);x.stroke();
+   x.save();x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=30;x.beginPath();x.arc(mx,my,R,0,Math.PI*2);x.fillStyle='#000';x.fill();x.restore();
+   x.save();x.beginPath();x.arc(mx,my,R,0,Math.PI*2);x.clip();x.drawImage(z,mx-R,my-R,2*R,2*R);x.restore();x.lineWidth=8;x.strokeStyle='#fff';x.beginPath();x.arc(mx,my,R,0,Math.PI*2);x.stroke();
+   const g=x.createLinearGradient(0,0,0,SH*.36);g.addColorStop(0,'rgba(0,0,0,.5)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,SW,SH*.36);
+   titleTop(x,(s.word||'').toUpperCase(),150);if(s.caption){x.fillStyle='#fff';x.font='600 44px Caveat';x.textAlign='center';x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=10;x.fillText(s.caption,mx,my+R+50);x.shadowBlur=0}
+   return {cv:[c]}},
+ /* a postcard home: the photo, a stamp cut from another photo, a postmark with the place */
+ postcard(s){const [a,b]=s.photos,c=mkL(SW,SH),x=c.getContext('2d');x.fillStyle='#d8c4a2';x.fillRect(0,0,SW,SH);for(let i=0;i<7000;i++){x.fillStyle=`rgba(60,40,20,${Math.random()*.06})`;x.fillRect(Math.random()*SW,Math.random()*SH,2,2)}
+   const cw=660,ch=500,cx=SW/2,cy=SAFE_T+90+ch/2,place=(s.word||'').toUpperCase();
+   x.save();x.translate(cx,cy);x.rotate(-3.5*Math.PI/180);x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=26;x.shadowOffsetY=10;x.fillStyle='#fbf8f1';x.fillRect(-cw/2,-ch/2,cw,ch);x.shadowColor='transparent';
+   x.drawImage(shot(a,cw-36,ch-36,s.edit),-cw/2+18,-ch/2+18,cw-36,ch-36);
+   if(place){x.fillStyle='#fff';x.textAlign='left';x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=14;fit(x,place,cw*.7,92);x.fillText(place,-cw/2+40,ch/2-44);x.shadowBlur=0}
+   const sw=120,sh=146,sxp=cw/2-sw-6,syp=-ch/2-40;x.fillStyle='#fbf8f1';x.fillRect(sxp,syp,sw,sh);x.drawImage(shot(b||a,sw-20,sh-20,'faded'),sxp+10,syp+10,sw-20,sh-20);
+   x.fillStyle='#d8c4a2';for(let t=0;t<=sw;t+=12){x.beginPath();x.arc(sxp+t,syp,4,0,7);x.arc(sxp+t,syp+sh,4,0,7);x.fill()}for(let t=0;t<=sh;t+=12){x.beginPath();x.arc(sxp,syp+t,4,0,7);x.arc(sxp+sw,syp+t,4,0,7);x.fill()}
+   x.strokeStyle='rgba(40,30,60,.75)';x.fillStyle='rgba(40,30,60,.8)';x.lineWidth=3;const pxm=sxp-30,pym=syp+sh-10;x.beginPath();x.arc(pxm,pym,66,0,7);x.stroke();x.beginPath();x.arc(pxm,pym,46,0,7);x.stroke();
+   x.font='700 15px Inter';if(place)arcText(x,place.slice(0,14),pxm,pym,52,0,false);arcText(x,stampDate(),pxm,pym,62,Math.PI,true);
+   for(let k=0;k<4;k++){x.beginPath();for(let t=0;t<=150;t+=6){const X=pxm-80-150+t,Y=pym-30+k*16+Math.sin(t/14)*5;t?x.lineTo(X,Y):x.moveTo(X,Y)}x.stroke()}
+   x.restore();
+   x.fillStyle='#2b2118';x.font='600 62px Caveat';x.textAlign='center';const line=s.caption||'wish you were here';fit(x,line,SW*.86,62,'Caveat',30);x.fillText(line,SW/2,cy+ch/2+130);return {cv:[c]}},
+ /* every photo as one thin slice, sorted into a rainbow */
+ huestrip(s,story){const c=mkL(SW,SH),x=c.getContext('2d'),H=new Map(IMG.map((_,i)=>[i+1,hueOf(i+1)])),all=[...H.keys()].sort((p,q)=>H.get(p)-H.get(q)),w=SW/all.length;
+   all.forEach((n,i)=>{const col=mk(1,256),cx=col.getContext('2d');cx.imageSmoothingQuality='high';const tmp=mk(16,256);tmp.getContext('2d').drawImage(IMG[n-1],0,0,16,256);cx.drawImage(tmp,0,0,1,256);x.imageSmoothingEnabled=true;x.drawImage(col,i*w,0,w+.6,SH)});
+   const bh=230,by=SH/2-bh/2;x.fillStyle='rgba(12,10,9,.82)';x.fillRect(0,by,SW,bh);x.fillStyle='#fff';x.textAlign='center';const fs=fit(x,(s.word||`${all.length} COLOURS`).toUpperCase(),SW*.86,110);x.fillText((s.word||`${all.length} COLOURS`).toUpperCase(),SW/2,by+40+fs*.75);
+   x.font='600 28px Inter';x.fillStyle='#e6dccd';x.fillText(s.caption||`every photo, squeezed into one line of its colours`,SW/2,by+bh-34);return {cv:[c],kb:true}},
+ /* a magazine cover: masthead, cover lines, issue line, barcode */
+ cover(s){const n=s.photos[0],c=mkL(SW,SH),x=c.getContext('2d');if(wide(n)&&!MASK[n])fitPhoto(x,n,s.edit,.6);else x.drawImage(shot(n,SW,SH,s.edit,MASKED[n]??.5),0,0,SW,SH);
+   const g=x.createLinearGradient(0,0,0,SH*.34);g.addColorStop(0,'rgba(0,0,0,.45)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,SW,SH*.34);
+   const w=(s.word||'').toUpperCase();let fs=0;if(w){x.fillStyle='#fff';x.textAlign='center';fs=fit(x,w,SW*.94,230);x.fillText(w,SW/2,SAFE_T-18+fs*.86)}
+   x.font='700 17px Inter';x.fillStyle='#fff';x.textAlign='center';x.fillText(`ISSUE 01  ·  ${stampDate().slice(3)}  ·  REAL PHOTOS ONLY`,SW/2,SAFE_T+fs*.86+20);
+   const lines=(s.caption||'').split('/').map(t=>t.trim()).filter(Boolean).slice(0,3);x.textAlign='left';x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=14;
+   lines.forEach((t,i)=>{const y=SAFE_B-190+i*62;x.fillStyle='#ffd34d';x.fillRect(36,y-30,8,34);x.fillStyle='#fff';x.font='34px Anton';x.fillText(t.toUpperCase(),56,y)});x.shadowBlur=0;
+   x.fillStyle='#fff';x.fillRect(SW-170,SAFE_B-86,134,74);x.fillStyle='#111';let bx=SW-160;while(bx<SW-48){const bw=1+Math.floor(Math.random()*4);x.fillRect(bx,SAFE_B-78,bw,48);bx+=bw+1+Math.floor(Math.random()*3)}x.font='600 10px Inter';x.fillText('0 12345 67890 1',SW-160,SAFE_B-18);
+   return {cv:[c],kb:true}}
+});
+
+const LIMIT={depth:1,beforeafter:1,polaroids:3,grid4:4,stack2:2,mosaic:1,pan:1,filmstrip:4,palette:1,split:2,detail:1,postcard:2,huestrip:0,cover:1};
 let TILE=[];
 
 /* ---- player ---- */
@@ -305,29 +404,42 @@ async function loadArchive(key){const a=ARCH[key];A=key;N=a.n;MINE=false;MASK={}
 document.querySelectorAll('.samp button').forEach(b=>b.addEventListener('click',async()=>{if(busy)return;status('Loading the sample…');try{await loadArchive(b.dataset.a);status('')}catch(_){status('That sample did not load.',true)}}));
 function tileOf(im){const c=mk(24,24),x=c.getContext('2d',{willReadFrequently:true});coverF(x,im,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let r=0,g=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}const n=d.length/4;return {c,avg:[r/n,g/n,b/n]}}
 function tiles(){TILE=IMG.map(tileOf)}   /* TILE[n-1] is always photo n; extra mosaic tiles go after */
+/* the automatic cut (no AI): an opener, a shuffled mix of slide types chosen for what the photos suit, a payoff, an end card.
+   Each run differs. */
 function autoPlan(o={}){
-  const all=IMG.map((_,i)=>i+1),dep=MINE?[...new Set([1,Math.ceil(N/2),N])]:Object.keys(MASK).map(Number),rest=all.filter(n=>!dep.includes(n)),pool=[...rest,...dep];let k=0;const take=c=>{const o=[];for(let i=0;i<c;i++)o.push(pool[(k++)%pool.length]);return o};
-  const sat=n=>{const a=TILE[n-1].avg,M=Math.max(...a),m=Math.min(...a);return M?(M-m)/M:0};const pop=[...all].sort((a,b)=>sat(b)-sat(a))[0];
-  const place=($('#place').value.trim()||o.word||'The trip').toUpperCase().slice(0,12);const sl=[];
-  if(dep[0])sl.push({layout:'depth',photos:[dep[0]],edit:'auto',word:place,note:'Opening frame with the place name across the top.'});
-  const flat=rest.filter(n=>!dep.includes(n)).sort((a,b)=>stats(a).std-stats(b).std)[0]||take(1)[0];
-  sl.push({layout:'beforeafter',photos:[flat],edit:'auto',note:'The edit is the slide: the flattest photo, wiping from the original into the grade that suits it.'});
-  sl.push({layout:'polaroids',photos:take(3),edit:'auto',word:'MOMENTS',caption:'little things we kept',note:'Three photos as a polaroid spread on paper.'});
-  if(dep[1])sl.push({layout:'depth',photos:[dep[1]],edit:'auto',word:'WANDER',note:'Mid-story title card on a full-bleed photo.'});
-  sl.push({layout:'grid4',photos:take(4),edit:'auto',word:'DAYS',caption:'four frames, one grade',note:'Four photos tied together by one shared grade.'});
-  sl.push({layout:'stack2',photos:take(2),edit:'auto',word:'GOLDEN',caption:'',note:'Two frames stacked with a title between them.'});
-  if(dep[2])sl.push({layout:'depth',photos:[dep[2]],edit:'auto',word:'AGAIN',note:'Last full-bleed photo before the payoff.'});
+  const all=IMG.map((_,i)=>i+1),R=Math.random,shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a},one=a=>a[Math.floor(R()*a.length)];
+  const st=n=>stats(n),asp=n=>IMG[n-1].width/IMG[n-1].height,used=new Set(),fresh=l=>l.filter(n=>!used.has(n));
+  const take=(c,pref=[])=>{const out=[];for(const n of [...fresh(pref),...shuffle(fresh(all)),...shuffle([...all])])if(out.length<c&&!out.includes(n))out.push(n);out.forEach(n=>used.add(n));return out};
+  const place=($('#place').value.trim()||o.word||'The trip').toUpperCase().slice(0,12),dep=MINE?[]:Object.keys(MASK).map(Number),sl=[];
+  if(dep.length||R()<.5){const op=dep.length?one(dep):[...all].sort((a,b)=>asp(b)-asp(a))[0];sl.push({layout:'depth',photos:take(1,[op]),edit:'auto',word:place,note:'Opening frame with the place name across the top.'})}
+  else sl.push({layout:'cover',photos:take(1,[[...all].sort((a,b)=>st(b).sat-st(a).sat)[0]]),edit:'auto',word:place,caption:one(['the light / the people / the road home','golden hours / what we ate / one more photo','every colour / every corner / no filter needed']),note:'Opens like a magazine cover, the place as the masthead.'});
+  const C={
+   pan:()=>{const w=fresh(all).filter(n=>asp(n)>1.55).sort((a,b)=>asp(b)-asp(a));return w.length?{layout:'pan',photos:take(1,w),edit:'auto',word:one(['THE VIEW','WIDE','HORIZON']),caption:'',note:'The widest photo, panned slowly so none of it is cropped away.'}:null},
+   polaroids:()=>({layout:'polaroids',photos:take(3),edit:'auto',word:one(['MOMENTS','KEPT','LITTLE THINGS']),caption:one(['little things we kept','the in-between bits','small stuff, big day']),note:'Three photos as a polaroid spread on paper.'}),
+   grid4:()=>({layout:'grid4',photos:take(4),edit:'auto',word:one(['DAYS','SCENES','AROUND']),caption:'four frames, one grade',note:'Four photos tied together by one shared grade.'}),
+   filmstrip:()=>({layout:'filmstrip',photos:take(4),edit:'auto',word:one(['SELECTS','THE PICK']),caption:'this one',note:'A strip from the contact sheet, the keeper circled in grease pencil.'}),
+   palette:()=>{const p=fresh(all).sort((a,b)=>st(b).sat-st(a).sat)[0];return p?{layout:'palette',photos:take(1,[p]),edit:'auto',word:'PALETTE',caption:'the colours of the day',note:'The most colourful photo and the five colours it is made of.'}:null},
+   split:()=>{const f=fresh(all);let best=null,bd=0;for(const a of f)for(const b of f){const d=st(a).mean-st(b).mean;if(d>bd){bd=d;best=[a,b]}}return best&&bd>=40?{layout:'split',photos:take(2,best),edit:'auto',word:'',caption:'light / dark',note:'The brightest and the darkest frames, on one diagonal.'}:null},
+   detail:()=>{const p=fresh(all).sort((a,b)=>st(b).std-st(a).std)[0];return p?{layout:'detail',photos:take(1,[p]),edit:'auto',word:one(['LOOK CLOSER','DETAILS']),caption:'',note:'A magnifier on the most detailed part of the frame.'}:null},
+   postcard:()=>({layout:'postcard',photos:take(2),edit:'auto',word:place,caption:one(['wish you were here','back soon, probably','having the best time']),note:'A postcard home: the photo, a stamp cut from another photo, a postmark with the place.'}),
+   stack2:()=>({layout:'stack2',photos:take(2),edit:'auto',word:one(['GOLDEN','TOGETHER','AFTER']),caption:'',note:'Two frames stacked with a title between them.'}),
+   beforeafter:()=>{const p=fresh(all).sort((a,b)=>st(a).std-st(b).std)[0];return p?{layout:'beforeafter',photos:take(1,[p]),edit:'auto',note:'The edit is the slide: the flattest photo, wiping from the original into the grade that suits it.'}:null}};
+  const want=Math.min(6,Math.max(3,Math.floor(N/3)));for(const k of shuffle(Object.keys(C))){if(sl.length>want)break;const x=C[k]();if(x)sl.push(x)}
+  const d2=dep.find(n=>!used.has(n));if(d2&&R()<.6)sl.splice(1+Math.floor(R()*(sl.length-1)),0,{layout:'depth',photos:take(1,[d2]),edit:'auto',word:one(['WANDER','GOLDEN','AGAIN']),note:'A mid-story title tucked behind the scene.'});
   const many=o.tileCount||N;
-  sl.push({layout:'mosaic',photos:[pop],word:`${many} PHOTOS`,caption:'the most colourful one, built from all of them',note:`The most colourful photo rebuilt from tiles of ${many>N?`all ${many} photos in this moment`:'every photo'}.`});
+  if(N>=10&&R()<.5)sl.push({layout:'huestrip',photos:[],edit:'',word:`${N} COLOURS`,caption:'every photo, squeezed into one line of its colours',note:'Every photo squeezed into a single line of its own colours, sorted into a spectrum.'});
+  else{const pop=[...all].sort((a,b)=>st(b).sat-st(a).sat)[0];sl.push({layout:'mosaic',photos:[pop],word:`${many} PHOTOS`,caption:'the most colourful one, built from all of them',note:`The most colourful photo rebuilt from tiles of ${many>N?`all ${many} photos in this moment`:'every photo'}.`})}
   sl.push({layout:'end',photos:[],note:'Closing card: a filmstrip of the frames the story used.'});
   return {title:($('#place').value.trim()||o.title||'My archive').slice(0,24),slides:sl}}
 /* the one way photos get into a story: the upload button and the folder scan (scan.js) both come here */
-async function useImages(out,o={}){
+let LASTO={};
+async function useImages(out,o={}){LASTO=o;
   if(out.length<4){status('Need at least 4 photos that open here (JPEG, PNG or WebP; on a Windows laptop HEIC photos will not open).',true);return false}
   IMG=out;N=out.length;MASK={};MASKED={};MINE=true;credits();document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed','false'));status('Grading your photos…');await new Promise(z=>setTimeout(z,20));
   tiles();if(o.tiles)TILE=TILE.concat(o.tiles.map(tileOf));
   build(autoPlan(o));status(`${N} photos loaded. This first cut is automatic; press the pink button for Claude's version.`);return true}
-window.AS={useImages,status,pickEdit,stats,shot:(n,w,h,e)=>shot(n,w,h,e),setAdapt:v=>{ADAPT=!!v},photoCount:()=>N};
+$('#remix').addEventListener('click',()=>{if(!IMG.length)return;const o=MINE?LASTO:{word:ARCH[A].place,title:`${ARCH[A].place}, remixed`};const st=autoPlan(o);build(st);status(`A new automatic cut (no AI): ${st.slides.map(s=>s.layout).join(' · ')}.`)});
+window.AS={useImages,status,pickEdit,stats,play:st=>build(st),plan:o=>autoPlan(o||{}),shot:(n,w,h,e)=>shot(n,w,h,e),setAdapt:v=>{ADAPT=!!v},photoCount:()=>N};
 $('#files').addEventListener('change',async e=>{
   const fs=[...e.target.files].slice(0,30);if(!fs.length)return;status(`Reading ${fs.length} photos on this device…`);
   const out=[];for(const f of fs){try{const b=await createImageBitmap(f),s=Math.min(1,2048/Math.max(b.width,b.height)),c=mk(Math.round(b.width*s),Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);out.push(c)}catch(_){}}
@@ -344,8 +456,16 @@ Layouts (photo counts are exact):
 - grid4: 4 photos in a 2x2 grid with a title.
 - stack2: 2 photos stacked with a big title between.
 - mosaic: 1 photo rebuilt from tiles of all ${N} photos. Use at most once.
+- pan: 1 wide photo, panned slowly so all of it shows; a title on top. Use only for photos much wider than tall.
+- filmstrip: 4 photos on a strip of film; the FIRST is circled in red as the pick; caption is the handwritten note beside it.
+- palette: 1 colourful photo with its 5 colour swatches and their codes.
+- split: 2 photos on one diagonal; caption is "top label / bottom label" (e.g. "day / night", "then / now").
+- detail: 1 photo with a magnifier on its most detailed part.
+- postcard: 2 photos: the postcard, and a stamp cut from the second; word is the place; caption is a handwritten line.
+- huestrip: no photos; every photo squeezed into one thin line of its own colours (sky at the top, ground at the bottom), sorted into a spectrum. A payoff, like mosaic; use one or the other.
+- cover: 1 photo as a magazine cover; word is the masthead; caption is up to 3 cover lines separated by " / ".
 Edits: warm, teal, punchy, faded, mono, golden (warm highlights, deep shadows: sunsets, lamplight), or auto (the page reads each photo's light and colour and picks the grade that suits it; a collage gets one shared grade). Use auto unless you have a reason; when you choose one yourself, say why in the note.
-Use depth at least twice if possible. Each slide: layout, photos, edit, word (one punchy word, max 10 letters), caption (max 6 words), note (one sentence: why these frames and this edit, naming what you see).
+Vary it: use at least 5 different layouts and no layout more than twice; pick layouts for what each photo suits. Each slide: layout, photos, edit, word (one punchy word, max 10 letters), caption (max 6 words), note (one sentence: why these frames and this edit, naming what you see).
 Reply with ONLY JSON: {"title":"2-4 word story title","slides":[{"layout":"","photos":[],"edit":"","word":"","caption":"","note":""}]}`;
 function clean(j){const ok=Object.keys(LIMIT);const slides=(j.slides||[]).filter(s=>ok.includes(s.layout)).map(s=>{let p=(s.photos||[]).map(Number).filter(n=>n>=1&&n<=N);if(s.layout==='depth'&&!MINE&&!MASK[p[0]])s.layout='stack2';const need=LIMIT[s.layout];while(p.length<need)p.push(((p[p.length-1]||0)%N)+1);return {...s,photos:p.slice(0,need),edit:s.edit==='auto'||(PRESET[s.edit]!==undefined&&s.edit!=='raw')?s.edit:'auto'}}).slice(0,8);
   if(slides.length<3)throw new Error('short');slides.push({layout:'end',photos:[],note:'Closing card: a filmstrip of the frames the story used.'});return {title:String(j.title||'Archive story').slice(0,30),slides}}

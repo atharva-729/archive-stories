@@ -11,7 +11,7 @@ Output: RGBA PNG, alpha = foreground.
 
 Run from the repo root:
   python tools/make_sky_masks.py                                   # the Kodak sample (img/, mask/)
-  python tools/make_sky_masks.py --img img/jaisalmer --mask mask/jaisalmer --photos 1 2 4
+  python tools/make_sky_masks.py --img img/jaisalmer --mask mask/jaisalmer --photos 2 4
 Detection runs at ~768 px wide (what the thresholds were tuned for); the mask is scaled back to full size.
 Needs: opencv-python, numpy, pillow.
 """
