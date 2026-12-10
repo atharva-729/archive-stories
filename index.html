@@ -99,6 +99,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
     <p class="lede">Claude looks at the whole archive, picks the frames, chooses an edit for each, writes the words and lays out collages. The browser does the actual editing: colour grades that make the colours pop, collages, polaroids, a photo mosaic and big titles. The untouched originals sit beside each slide. No generated images; every pixel comes from the real photos.</p>
     <div class="acts">
       <button class="go" id="ask" disabled>Connecting to Claude…</button>
+      <button id="share" title="Saves every slide as a 1080×1920 picture: share them to Drive, Photos or Instagram">Save / share</button>
       <button id="replay">Replay story</button>
       <button id="remix" title="A new automatic cut from the same photos, no AI">Remix</button>
       <button id="reel" title="Downloads story.json and one PNG per slide, for reel/story_to_reel.py">Export for reel</button>
@@ -422,6 +423,35 @@ window.archiveStory=()=>story;
 if(typeof claude!=='undefined')$('#reel').hidden=true;   // claude.ai pages cannot save files without the downloads capability
 $('#reel').addEventListener('click',async()=>{if(!story||!window.ArchiveReel){status('The reel export did not load.',true);return}status('Saving story.json and the slide PNGs…');
   try{const m=await ArchiveReel.download(story);status(`Saved ${m.slides.length} slides. Put them in one folder and run reel/story_to_reel.py on it.`)}catch(_){status('Could not export this story.',true)}});
+/* save / share: every slide as a 1080x1920 JPEG, to the phone's share sheet (Drive, Photos, Instagram), else one zip */
+function still(el){const c=mk(Math.round(SW*K),Math.round(SH*K)),x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
+  el.querySelectorAll('canvas').forEach(v=>{if(v.classList.contains('pan')){const w=Math.round(v.height*c.width/c.height);x.drawImage(v,(v.width-w)/2,0,w,v.height,0,0,c.width,c.height)}   // a pan still: its middle
+    else if(v.classList.contains('aft')){const h=c.width/2;x.drawImage(v,0,0,v.width/2,v.height,0,0,h,c.height);x.fillStyle='#fff';x.fillRect(h-2,0,4,c.height);x.font='600 30px Inter';x.textAlign='center';   // before/after: half wiped, halves labelled
+      [['edited',h/2],['original',h*1.5]].forEach(([t,X])=>{const w=x.measureText(t).width+44,Y=SAFE_B*K-70;x.fillStyle='#000a';x.beginPath();x.roundRect(X-w/2,Y-27,w,54,27);x.fill();x.fillStyle='#fff';x.fillText(t,X,Y+10)})}
+    else x.drawImage(v,0,0,c.width,c.height)});return c}
+const jpeg=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.92));
+const slug=t=>(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'story';
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+async function zipOf(files){const parts=[],cen=[],enc=new TextEncoder(),now=new Date(),tm=now.getHours()<<11|now.getMinutes()<<5|now.getSeconds()>>1,dt=now.getFullYear()-1980<<9|now.getMonth()+1<<5|now.getDate();let off=0;
+  for(const f of files){const d=new Uint8Array(await f.arrayBuffer()),nm=enc.encode(f.name);let crc=~0;for(let i=0;i<d.length;i++)crc=CRC[(crc^d[i])&255]^(crc>>>8);crc=~crc>>>0;
+    const h=new DataView(new ArrayBuffer(30)),e=new DataView(new ArrayBuffer(46));   // stored (no compression): JPEGs are compressed already
+    [[0,0x04034b50,4],[4,20,2],[10,tm,2],[12,dt,2],[14,crc,4],[18,d.length,4],[22,d.length,4],[26,nm.length,2]].forEach(([o,v,z])=>z===4?h.setUint32(o,v,true):h.setUint16(o,v,true));
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[12,tm,2],[14,dt,2],[16,crc,4],[20,d.length,4],[24,d.length,4],[28,nm.length,2],[42,off,4]].forEach(([o,v,z])=>z===4?e.setUint32(o,v,true):e.setUint16(o,v,true));
+    parts.push(h,nm,d);cen.push(e,nm);off+=30+nm.length+d.length}
+  const size=cen.reduce((t,p)=>t+p.byteLength,0),z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,size,true);z.setUint32(16,off,true);
+  return new Blob([...parts,...cen,z],{type:'application/zip'})}
+let SHARE=null;   // the slide files of the story last prepared
+async function slideFiles(){if(SHARE&&SHARE.story===story)return SHARE.files;const els=[...document.querySelectorAll('#slides .slide')],b=slug(story.title),files=[];
+  for(let i=0;i<els.length;i++)files.push(new File([await jpeg(still(els[i]))],`${b}-${String(i+1).padStart(2,'0')}.jpg`,{type:'image/jpeg'}));SHARE={story,files};return files}
+if(typeof claude!=='undefined')$('#share').hidden=true;   // claude.ai pages cannot save or share files
+let sharing=false;
+$('#share').addEventListener('click',async()=>{if(!story||sharing)return;const btn=$('#share'),ready=SHARE&&SHARE.story===story;btn.textContent='Save / share';let files;
+  try{if(!ready)status('Getting the slides ready…');sharing=true;files=await slideFiles()}catch(_){status('Could not export this story.',true);return}finally{sharing=false}
+  if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,title:story.title});status(`Shared ${files.length} slides.`);return}
+    catch(e){if(e.name==='AbortError'){status('Not shared.');return}if(e.name==='NotAllowedError'&&!ready){btn.textContent='Tap to share';status(`${files.length} slides are ready: tap “Tap to share”.`);return}}}
+  const extra=!MINE&&CREDITS.length?[new File([CREDITS.map((c,i)=>`#${i+1} ${c.author}, ${c.licence}, ${c.source}`).join('\n')+'\n'],'credits.txt',{type:'text/plain'})]:[];
+  const url=URL.createObjectURL(await zipOf([...files,...extra])),a=document.createElement('a');a.href=url;a.download=slug(story.title)+'.zip';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  status(`Saved ${files.length} slides in ${a.download}. Unzip it, or upload it to Drive as it is.`)});
 function credits(){const d=$('#cred'),l=$('#credl');l.innerHTML='';d.hidden=MINE||!CREDITS.length;if(d.hidden)return;
   CREDITS.forEach((c,i)=>{const li=document.createElement('li'),a=document.createElement('a');a.href=c.source;a.textContent=c.licence;a.rel='noopener';li.append(`#${i+1} ${c.author}, `,a);l.append(li)})}
 async function loadArchive(key){const a=ARCH[key];A=key;N=a.n;MINE=false;MASK={};MASKED={...a.masked};
