@@ -24,7 +24,7 @@ A photo archive goes in; an edited, Instagram-style story comes out. Claude acts
 | Samples | Jaisalmer (24 Wikimedia Commons photos, credited, a trip story), Apollo 11 (20 public-domain NASA photos, dated, an "eight days" story told in order), Kodak (the original 1990s test scans, small and soft). |
 | Save pictures | One button saves every slide as a 1080×1920 JPEG. On a phone it opens the share sheet (Drive, Photos, Instagram); elsewhere it downloads one zip (plus `credits.txt` for the samples). A pan slide is saved as its middle, a before/after as a labelled half-and-half split. Hidden on claude.ai, which can't save files. |
 | Save video | Records the story as it plays (zoom, pan, wipe, cross-fade) with MediaRecorder: MP4 where the browser can, else WebM; no music; takes as long as the story. On claude.ai both saves go through the `downloads` capability (one zip / one video). |
-| Reel export | `reel/`: a story to a 1080×1920 MP4 cut to music written in code (needs the separate Beats repo and a computer). Its button shows only with `?reel` in the address. The pan slide isn't composited into the reel yet. |
+| Reel export | `reel/`: a story to a 1080×1920 MP4 cut to music written in code (needs the separate Beats repo and a computer). It has no button on the page now: run `reel/capture.mjs`, which uses `window.archiveStory()`. The pan slide isn't composited into the reel yet. |
 
 ## Decisions and why
 
