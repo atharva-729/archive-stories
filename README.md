@@ -20,7 +20,7 @@ Claude acts as the art director: it picks the frames, chooses an edit for each, 
 ```
 index.html                 the whole app (player, layouts, edit presets, auto plan, Claude plan, upload)
 img/jaisalmer/p01..p24.jpg default sample: 24 Jaisalmer photos from Wikimedia Commons (CC BY / BY-SA; credits.json beside them)
-img/virat/p01..p20.jpg     archive sample: 20 dated photos of one cricketer, 2010–2025, from Wikimedia Commons (credits.json, with years)
+img/apollo11/p01..p20.jpg  archive sample: 20 dated Apollo 11 photos from NASA's image library (public domain; credits.json with dates)
 img/p01..p24.jpg           second sample: Kodak PhotoCD 24 test images (free for any use; only 500 px, so they look soft)
 mask/pNN.png               hand-checked sky masks for 6 sample photos (title-behind-landscape effect)
 mask/jaisalmer/pNN.png     sky masks for 2 Jaisalmer photos (the fort on its hill, the ramparts)
@@ -188,9 +188,9 @@ Checked with the LAION aesthetic score (a weak judge of grading, used as a guard
 
 Beyond depth, before/after, polaroids, grid, stack and mosaic, a story can now use: **pan** (a wide photo panned across the frame, nothing cropped away), **filmstrip** (a contact-sheet strip with the keeper circled in grease pencil), **palette** (the photo and its five colours), **split** (two photos on one diagonal: day/night, then/now), **detail** (a magnifier on the most detailed part, found automatically), **postcard** (photo, stamp cut from another photo, postmark with the place), **huestrip** (every photo squeezed into one line of its colours, sorted into a spectrum) and **cover** (a magazine cover). The automatic cut picks a different mix each time, chosen for what the photos suit (the widest photo pans, the most colourful gets a palette, the brightest and darkest share a split); **Remix** makes a new one from the same photos with no AI. Claude knows all of them when it directs.
 
-## Archive stories: an occasion from a dated archive (#2, done 10 Dec 2026)
+## Archive stories: an occasion from a dated archive (#2, done 10 Dec 2026; sample changed to Apollo 11)
 
-When most photos carry a year and the archive spans three years or more, the automatic cut tells it in time: a cover with the occasion, then & now (earliest against latest), a **years** timeline, the busiest year as a film strip, polaroids or grid, a detail, a **number** slide with the one figure the archive itself proves (the years it covers), and a mosaic payoff. Years come from `credits.json` for the samples and from EXIF dates for a scanned folder. Claude's contact sheet shows each photo's year, and Claude is told the occasion and never to state facts the photos and years don't show. The sample is 20 freely licensed Commons photos of one cricketer (2010–2025) with a hand-directed "Happy birthday" story; it behaves like a real agency archive (a burst of near-identical training frames, small old files, a few standout pictures). A detail slide can aim its magnifier with `"spot":[x,y]`.
+When most photos carry a year and the archive spans three years or more, the automatic cut tells it in time: a cover with the occasion, then & now (earliest against latest), a **years** timeline, the busiest year as a film strip, polaroids or grid, a detail, a **number** slide with the one figure the archive itself proves (the years it covers), and a mosaic payoff. Years come from `credits.json` for the samples and from EXIF dates for a scanned folder. Claude's contact sheet shows each photo's year, and Claude is told the occasion and never to state facts the photos and years don't show. Archives that cover one event are told by day instead ("Jul 16 → Jul 20 → Jul 24"; the number slide counts days). The sample is 20 public-domain Apollo 11 photos from NASA with a hand-directed "eight days" story. Crops aim at each photo's subject (hand-set focus points for the samples, otherwise where the detail and colour concentrate), not the centre. A detail slide can aim its magnifier with `"spot":[x,y]`.
 
 ## Phase 5 (later, pick one)
 

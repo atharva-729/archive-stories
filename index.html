@@ -102,7 +102,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
       <button id="replay">Replay story</button>
       <button id="remix" title="A new automatic cut from the same photos, no AI">Remix</button>
       <button id="reel" title="Downloads story.json and one PNG per slide, for reel/story_to_reel.py">Export for reel</button>
-      <span class="samp" role="group" aria-label="Sample archive"><button type="button" data-a="jaisalmer" aria-pressed="true">Jaisalmer</button><button type="button" data-a="virat" aria-pressed="false">Cricket archive</button><button type="button" data-a="kodak" aria-pressed="false">Kodak film</button></span>
+      <span class="samp" role="group" aria-label="Sample archive"><button type="button" data-a="jaisalmer" aria-pressed="true">Jaisalmer</button><button type="button" data-a="apollo" aria-pressed="false">Apollo 11</button><button type="button" data-a="kodak" aria-pressed="false">Kodak film</button></span>
     </div>
     <div class="acts mine">
       <label class="up">Use my photos<input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
@@ -131,11 +131,15 @@ const $=s=>document.querySelector(s);
 /* sample archives: Jaisalmer (Wikimedia Commons, credited) is the default; the Kodak film scans are the original set.
    masked: photos with a hand-checked sky mask (title behind the scene) and where to centre the 9:16 crop */
 const ARCH={
- jaisalmer:{place:'Jaisalmer',dir:'img/jaisalmer/',mask:'mask/jaisalmer/',n:24,masked:{2:.72,4:.5},saved:'saved-jaisalmer',credits:'img/jaisalmer/credits.json'},
- virat:{place:'Virat',subject:'Virat',occasion:'Happy birthday',dir:'img/virat/',mask:'mask/virat/',n:20,masked:{},saved:'saved-virat',credits:'img/virat/credits.json'},
+ jaisalmer:{place:'Jaisalmer',timeline:false,dir:'img/jaisalmer/',mask:'mask/jaisalmer/',n:24,masked:{2:.72,4:.5},saved:'saved-jaisalmer',credits:'img/jaisalmer/credits.json'},
+ apollo:{place:'Apollo 11',subject:'Apollo 11',occasion:'On this day',dir:'img/apollo11/',mask:'mask/apollo11/',n:20,masked:{},saved:'saved-apollo',credits:'img/apollo11/credits.json',
+  cover:4,focus:{1:[.5,.45],2:[.22,.4],3:[.5,.5],4:[.45,.4],5:[.45,.5],6:[.55,.5],7:[.6,.5],8:[.36,.5],9:[.8,.35],10:[.45,.5],11:[.55,.35],12:[.7,.6],13:[.5,.45],14:[.5,.5],15:[.55,.45],16:[.5,.35],17:[.33,.5],18:[.58,.45],19:[.5,.45],20:[.5,.5]}},
  kodak:{place:'Summer',dir:'img/',mask:'mask/',n:24,masked:{3:.3,6:.4,12:.55,20:.04,21:.42,22:.36},saved:'saved'}};
-let A='jaisalmer',N=24,IMG=[],MASK={},MASKED={},MINE=false,CREDITS=[],META=[];   // META[n-1]: what is known about photo n (year)
-const yearOf=n=>META[n-1]&&META[n-1].year||null;
+let A='jaisalmer',N=24,IMG=[],MASK={},MASKED={},MINE=false,CREDITS=[],META=[],FOCUS={};   // META[n-1]: what is known about photo n (year)
+const yearOf=n=>META[n-1]&&META[n-1].year||null,timeOf=n=>META[n-1]&&META[n-1].t||null,labelOf=n=>META[n-1]&&META[n-1].label||(yearOf(n)?String(yearOf(n)):'');
+/* dates: a label per photo, the year when the archive spans years, else the day ('Jul 20') */
+function setMeta(list){META=list.map(m=>({year:m.year||null,t:m.t||null}));const ys=new Set(META.map(m=>m.year).filter(Boolean));
+  META.forEach(m=>{m.label=m.t&&ys.size<2?new Date(m.t).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}).replace(/(\d+) (\w+)/,'$2 $1'):(m.year?String(m.year):'')})}
 const SW=720,SH=1280,DUR=5500;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const load=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
@@ -202,7 +206,16 @@ function groupEdit(ns){const picks=ns.map(pickEdit),cnt={};picks.forEach(([e])=>
   return ns.length>1?[best,`${cnt[best]} of ${ns.length} photos call for it; ${why.split(':')[0]}`]:[best,why]}
 /* slides are laid out in 720x1280 units but drawn at 1080x1920 (Instagram's size): K is the pixel density */
 const K=1.5,mkL=(w,h)=>{const c=mk(Math.round(w*K),Math.round(h*K));c.getContext('2d').scale(K,K);return c};
-function shot(n,w,h,edit,fx=.5,fy=.5){const c=mk(Math.round(w*K),Math.round(h*K));coverF(c.getContext('2d'),IMG[n-1],0,0,c.width,c.height,fx,fy);return grade(c,edit)}
+/* where a photo's subject is (0-1 across, down): set by hand for a sample, else where the detail and colour concentrate */
+const CENTRE=new WeakMap();
+function centreOf(n){if(FOCUS[n])return FOCUS[n];const im=IMG[n-1];if(CENTRE.has(im))return CENTRE.get(im);const w=64,h=Math.max(8,Math.round(64*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,g=i=>.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];let sx=0,sy=0,sw=0;
+  for(let y=1;y<h-1;y++)for(let X=1;X<w-1;X++){const i=y*w+X,L=Math.abs(4*g(i)-g(i-1)-g(i+1)-g(i-w)-g(i+w)),M=Math.max(d[i*4],d[i*4+1],d[i*4+2]),s=M?(M-Math.min(d[i*4],d[i*4+1],d[i*4+2]))/M:0,e=(L+40*s)**1.5;sx+=e*X/w;sy+=e*y/h;sw+=e}
+  const r=sw?[.7*sx/sw+.15,.7*sy/sw+.15]:[.5,.5];CENTRE.set(im,r);return r}
+function aim(n,w,h){const im=IMG[n-1],[cx,cy]=centreOf(n),r=Math.max(w/im.width,h/im.height),vw=w/r/im.width,vh=h/r/im.height;
+  return [vw<1?Math.min(1,Math.max(0,(cx-vw/2)/(1-vw))):.5,vh<1?Math.min(1,Math.max(0,(cy-vh/2)/(1-vh))):.5]}
+function shot(n,w,h,edit,fx,fy){const c=mk(Math.round(w*K),Math.round(h*K));if(fx==null||fy==null){const [ax,ay]=aim(n,c.width,c.height);if(fx==null)fx=ax;if(fy==null)fy=ay}
+  coverF(c.getContext('2d'),IMG[n-1],0,0,c.width,c.height,fx,fy);return grade(c,edit)}
 /* wide photos are shown whole on a soft blurred copy of themselves, like Instagram does, instead of cut to a narrow strip */
 const wide=n=>{const im=IMG[n-1];return im.width/im.height>1.15};
 function backdrop(im){const w=180,h=320,a=mk(w,h);coverF(a.getContext('2d'),im,0,0,w,h);const b=mk(w,h),bx=b.getContext('2d');
@@ -237,37 +250,37 @@ const SAFE_T=170,SAFE_B=1280-170;
 
 /* ---- layouts ---- */
 const L={
- depth(s){const n=s.photos[0],fx=MASKED[n]??.5,c=mkL(SW,SH),x=c.getContext('2d'),w=(s.word||'').toUpperCase();
+ depth(s){const n=s.photos[0],fx=MASKED[n],c=mkL(SW,SH),x=c.getContext('2d'),w=(s.word||'').toUpperCase();
    if(!MASK[n]&&wide(n)){const {y}=fitPhoto(x,n,s.edit);if(w){x.fillStyle='#fff';x.textAlign='center';const fs=fit(x,w,SW*.9,Math.min(300,(y-SAFE_T)*.85));x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=30;x.fillText(w,SW/2,(SAFE_T+y)/2+fs*.36);x.shadowBlur=0}return {cv:[c],kb:true}}
    const base=shot(n,SW,SH,s.edit,fx);x.drawImage(base,0,0,SW,SH);
    let cap=420;if(MASK[n]){const mw=90,mh=160,m=mk(mw,mh),mx=m.getContext('2d',{willReadFrequently:true});coverF(mx,MASK[n],0,0,mw,mh,fx);const md=mx.getImageData(0,0,mw,mh).data,tops=[];for(let i=0;i<mw;i++){let y=0;while(y<mh&&md[(y*mw+i)*4+3]<128)y++;tops.push(y)}tops.sort((p,q)=>p-q);cap=Math.max(150,tops[Math.floor(mw*.6)]/mh*SH*1.25-SAFE_T+14)}if(w){const fs=fit(x,w,SW*.92,Math.min(420,cap));const sd=x.getImageData(0,0,c.width,Math.round(c.height*.25)).data;let lum=0;for(let i=0;i<sd.length;i+=40)lum+=.299*sd[i]+.587*sd[i+1]+.114*sd[i+2];lum/=sd.length/40;const dark=lum>170&&!!MASK[n];if(!MASK[n]){const sg=x.createLinearGradient(0,0,0,SH*.42);sg.addColorStop(0,'rgba(0,0,0,.55)');sg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=sg;x.fillRect(0,0,SW,SH*.42)}x.fillStyle=dark?'#17120d':'#fff';x.globalAlpha=dark?.86:.94;x.textAlign='center';x.textBaseline='alphabetic';x.shadowColor='rgba(0,0,0,.25)';x.shadowBlur=30;x.fillText(w,SW/2,SAFE_T-14+fs*.92);x.globalAlpha=1;x.shadowBlur=0}
    if(MASK[n]){const f=mkL(SW,SH),fxx=f.getContext('2d');fxx.drawImage(base,0,0,SW,SH);fxx.globalCompositeOperation='destination-in';coverF(fxx,MASK[n],0,0,SW,SH,fx);x.drawImage(f,0,0,SW,SH)}
    return {cv:[c],kb:true}},
- beforeafter(s){const n=s.photos[0],fx=MASKED[n]??.5,side=(edit,label,right)=>{const c=mkL(SW,SH),x=c.getContext('2d');let ly=SAFE_B-20;
+ beforeafter(s){const n=s.photos[0],fx=MASKED[n],side=(edit,label,right)=>{const c=mkL(SW,SH),x=c.getContext('2d');let ly=SAFE_B-20;
      if(wide(n)){const {y,ph}=fitPhoto(x,n,edit);ly=y+ph+60}else x.drawImage(shot(n,SW,SH,edit,fx),0,0,SW,SH);
      x.fillStyle='#fff';x.font='600 30px Inter';x.textAlign=right?'right':'left';x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=10;x.fillText(label,right?SW-30:30,ly);x.shadowBlur=0;return c};
    return {cv:[side('raw',MINE?'ORIGINAL':'RAW SCAN',false),side(s.edit,s.edit.toUpperCase(),true)],wipe:true}},
  polaroids(s){const c=mkL(SW,SH),x=c.getContext('2d');x.fillStyle='#ece3d4';x.fillRect(0,0,SW,SH);for(let i=0;i<9000;i++){x.fillStyle=`rgba(0,0,0,${Math.random()*.05})`;x.fillRect(Math.random()*SW,Math.random()*SH,2,2)}
    const w=(s.word||'').toUpperCase();if(w){x.fillStyle='#d3c3a8';x.textAlign='center';const fs=fit(x,w,SW*.9,150);x.fillText(w,SW/2,SAFE_T-10+fs*.76)}
-   const P=[[70,270,-7],[300,545,5],[90,815,-3]];s.photos.slice(0,3).forEach((n,i)=>{const [px,py,rot]=P[i],pw=360,ph=290;x.save();x.translate(px+pw/2,py+ph/2);x.rotate(rot*Math.PI/180);x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=28;x.shadowOffsetY=12;x.fillStyle='#fdfcf8';x.fillRect(-pw/2-16,-ph/2-16,pw+32,ph+86);x.shadowColor='transparent';x.drawImage(shot(n,pw,ph,s.edit,MASKED[n]??.5),-pw/2,-ph/2,pw,ph);
+   const P=[[70,270,-7],[300,545,5],[90,815,-3]];s.photos.slice(0,3).forEach((n,i)=>{const [px,py,rot]=P[i],pw=360,ph=290;x.save();x.translate(px+pw/2,py+ph/2);x.rotate(rot*Math.PI/180);x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=28;x.shadowOffsetY=12;x.fillStyle='#fdfcf8';x.fillRect(-pw/2-16,-ph/2-16,pw+32,ph+86);x.shadowColor='transparent';x.drawImage(shot(n,pw,ph,s.edit,MASKED[n]),-pw/2,-ph/2,pw,ph);
      if(i===2&&s.caption){x.fillStyle='#2b2118';x.textAlign='center';fit(x,s.caption,pw+10,52,'Caveat',26);x.fillText(s.caption,0,ph/2+50)}x.restore()});
    return {cv:[c]}},
  grid4(s){const c=mkL(SW,SH),x=c.getContext('2d');x.fillStyle='#0d0c0b';x.fillRect(0,0,SW,SH);const g=10,cw=(SW-3*g)/2,ch=cw*1.1,top=(SH-2*ch-g)/2+30;
    const w=(s.word||'').toUpperCase();x.fillStyle='#f3ead9';x.textAlign='center';const fs=fit(x,w,SW*.9,Math.min(150,top-SAFE_T-24));x.fillText(w,SW/2,top-22);
-   s.photos.slice(0,4).forEach((n,i)=>x.drawImage(shot(n,Math.round(cw),Math.round(ch),s.edit,MASKED[n]??.5),g+(i%2)*(cw+g),top+Math.floor(i/2)*(ch+g),cw,ch));
+   s.photos.slice(0,4).forEach((n,i)=>x.drawImage(shot(n,Math.round(cw),Math.round(ch),s.edit,MASKED[n]),g+(i%2)*(cw+g),top+Math.floor(i/2)*(ch+g),cw,ch));
    x.fillStyle='#bfb3a0';x.font='500 28px Inter';x.fillText(s.caption||'',SW/2,top+2*ch+g+46);return {cv:[c]}},
- stack2(s){const c=mkL(SW,SH),x=c.getContext('2d'),h=SH/2;s.photos.slice(0,2).forEach((n,i)=>x.drawImage(shot(n,SW,h,s.edit,.5,.4),0,i*h,SW,h));
+ stack2(s){const c=mkL(SW,SH),x=c.getContext('2d'),h=SH/2;s.photos.slice(0,2).forEach((n,i)=>x.drawImage(shot(n,SW,h,s.edit),0,i*h,SW,h));
    const w=(s.word||'').toUpperCase();x.fillStyle='#fff';x.textAlign='center';const fs=fit(x,w,SW*.9,300);x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=40;x.fillText(w,SW/2,h+fs*.36);x.shadowBlur=14;x.shadowColor='rgba(0,0,0,.7)';
    x.font='600 30px Inter';x.fillText(s.caption||'',SW/2,h+fs*.36+48);x.shadowBlur=0;return {cv:[c],kb:true}},
- mosaic(s){const t=s.photos[0],cols=54,rows=96,cs=SW/cols,c=mkL(SW,SH),x=c.getContext('2d'),sm=mk(cols,rows),sx=sm.getContext('2d',{willReadFrequently:true});coverF(sx,IMG[t-1],0,0,cols,rows,MASKED[t]??.6);const d=sx.getImageData(0,0,cols,rows).data;
+ mosaic(s){const t=s.photos[0],cols=54,rows=96,cs=SW/cols,c=mkL(SW,SH),x=c.getContext('2d'),sm=mk(cols,rows),sx=sm.getContext('2d',{willReadFrequently:true});const [mx0,my0]=aim(t,cols,rows);coverF(sx,IMG[t-1],0,0,cols,rows,MASKED[t]??mx0,my0);const d=sx.getImageData(0,0,cols,rows).data;
    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const k=(j*cols+i)*4;let best=0,bd=1e9;TILE.forEach((p,q)=>{const a=p.avg,dd=(a[0]-d[k])**2+(a[1]-d[k+1])**2+(a[2]-d[k+2])**2;if(dd<bd){bd=dd;best=q}});x.drawImage(TILE[best].c,i*cs,j*cs,cs,cs);x.fillStyle=`rgba(${d[k]},${d[k+1]},${d[k+2]},.4)`;x.fillRect(i*cs,j*cs,cs,cs)}
    const g=x.createLinearGradient(0,SH*.6,0,SH);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.78)');x.fillStyle=g;x.fillRect(0,SH*.6,SW,SH*.4);
    x.fillStyle='#fff';x.textAlign='center';x.font='64px Anton';x.fillText((s.word||'').toUpperCase(),SW/2,SAFE_B-56);x.font='600 28px Inter';x.fillText(s.caption||'',SW/2,SAFE_B-12);return {cv:[c],kb:true}},
  end(s,story){const c=mkL(SW,SH),x=c.getContext('2d');x.fillStyle='#0d0c0b';x.fillRect(0,0,SW,SH);const used=[...new Set(story.slides.flatMap(z=>z.photos||[]))].slice(0,5),fw=228,fh=150,X=(SW-fw)/2,top=80;
    x.fillStyle='#1d1814';x.fillRect(X-40,top,fw+80,used.length*(fh+20)+40);x.fillStyle='#e8dcc8';for(let y=top+10;y<top+used.length*(fh+20)+30;y+=30){x.fillRect(X-30,y,16,14);x.fillRect(X+fw+14,y,16,14)}
-   used.forEach((n,i)=>x.drawImage(shot(n,fw,fh,'faded',MASKED[n]??.5),X,top+20+i*(fh+20),fw,fh));
+   used.forEach((n,i)=>x.drawImage(shot(n,fw,fh,'faded',MASKED[n]),X,top+20+i*(fh+20),fw,fh));
    x.fillStyle='#f3ead9';x.textAlign='center';fit(x,story.title.toUpperCase(),SW*.88,90);x.fillText(story.title.toUpperCase(),SW/2,SAFE_B-80);x.font='600 54px Caveat';x.fillStyle='#ee7aa8';x.fillText('that’s a wrap',SW/2,SAFE_B-30);
-   if(!MINE&&CREDITS.length){x.font='500 17px Inter';x.fillStyle='#8f8578';x.fillText('Photos: Wikimedia Commons contributors, CC BY / CC BY-SA',SW/2,SAFE_B-2)}return {cv:[c]}}
+   if(!MINE&&CREDITS.length){x.font='500 17px Inter';x.fillStyle='#8f8578';x.fillText(A==='apollo'?'Photos: NASA (public domain)':'Photos: Wikimedia Commons contributors, CC BY / CC BY-SA',SW/2,SAFE_B-2)}return {cv:[c]}}
 };
 /* ---- more slide types: all drawn from the real photos, nothing generated ---- */
 const lumOf=p=>.299*p[0]+.587*p[1]+.114*p[2];
@@ -355,7 +368,7 @@ Object.assign(L,{
    const bh=230,by=SH/2-bh/2;x.fillStyle='rgba(12,10,9,.82)';x.fillRect(0,by,SW,bh);x.fillStyle='#fff';x.textAlign='center';const fs=fit(x,(s.word||`${all.length} COLOURS`).toUpperCase(),SW*.86,110);x.fillText((s.word||`${all.length} COLOURS`).toUpperCase(),SW/2,by+40+fs*.75);
    x.font='600 28px Inter';x.fillStyle='#e6dccd';x.fillText(s.caption||`every photo, squeezed into one line of its colours`,SW/2,by+bh-34);return {cv:[c],kb:true}},
  /* a magazine cover: masthead, cover lines, issue line, barcode */
- cover(s){const n=s.photos[0],c=mkL(SW,SH),x=c.getContext('2d');if(wide(n)&&!MASK[n])fitPhoto(x,n,s.edit,.6);else x.drawImage(shot(n,SW,SH,s.edit,MASKED[n]??.5),0,0,SW,SH);
+ cover(s){const n=s.photos[0],c=mkL(SW,SH),x=c.getContext('2d');if(wide(n)&&!MASK[n])fitPhoto(x,n,s.edit,.6);else x.drawImage(shot(n,SW,SH,s.edit,MASKED[n]),0,0,SW,SH);
    const g=x.createLinearGradient(0,0,0,SH*.34);g.addColorStop(0,'rgba(0,0,0,.45)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,SW,SH*.34);
    const w=(s.word||'').toUpperCase();let fs=0;if(w){x.fillStyle='#fff';x.textAlign='center';fs=fit(x,w,SW*.94,230);x.fillText(w,SW/2,SAFE_T-18+fs*.86)}
    x.font='700 17px Inter';x.fillStyle='#fff';x.textAlign='center';x.fillText(`ISSUE 01  ·  ${stampDate().slice(3)}  ·  REAL PHOTOS ONLY`,SW/2,SAFE_T+fs*.86+20);
@@ -368,11 +381,11 @@ Object.assign(L,{
 /* ---- archive slides: time is the story ---- */
 Object.assign(L,{
  /* a timeline: photos in date order with their years */
- years(s){const ps=[...s.photos].sort((a,b)=>(yearOf(a)||0)-(yearOf(b)||0)).slice(0,4),c=mkL(SW,SH),x=c.getContext('2d');x.fillStyle='#0f0d0b';x.fillRect(0,0,SW,SH);
+ years(s){const ps=[...s.photos].sort((a,b)=>(timeOf(a)||yearOf(a)||0)-(timeOf(b)||yearOf(b)||0)).slice(0,4),c=mkL(SW,SH),x=c.getContext('2d');x.fillStyle='#0f0d0b';x.fillRect(0,0,SW,SH);
    titleTop(x,(s.word||'').toUpperCase(),90,'#f3ead9');const top=SAFE_T+125,rh=(SAFE_B-top)/ps.length,pw=310,ph=Math.min(196,rh-24);
    x.strokeStyle='#5a4f45';x.lineWidth=3;x.beginPath();x.moveTo(SW/2,top-16);x.lineTo(SW/2,SAFE_B-10);x.stroke();
    ps.forEach((n,i)=>{const y=top+i*rh,left=i%2===0,px=left?26:SW-26-pw;x.drawImage(shot(n,pw,ph,s.edit),px,y,pw,ph);x.fillStyle='#ee7aa8';x.beginPath();x.arc(SW/2,y+ph/2,9,0,7);x.fill();
-     const yr=yearOf(n);if(yr){x.fillStyle='#f3ead9';x.font='84px Anton';x.textAlign=left?'left':'right';x.fillText(String(yr),left?SW/2+30:SW/2-30,y+ph/2+30)}});
+     const yr=labelOf(n);if(yr){x.fillStyle='#f3ead9';fit(x,yr,SW/2-60,84);x.textAlign=left?'left':'right';x.fillText(yr,left?SW/2+30:SW/2-30,y+ph/2+30)}});
    return {cv:[c]}},
  /* one big number the archive itself proves (years covered, photos), never an invented statistic */
  number(s){const n=s.photos[0],c=mkL(SW,SH),x=c.getContext('2d');if(n){x.drawImage(shot(n,SW,SH,'mono'),0,0,SW,SH);x.fillStyle='rgba(10,8,7,.64)';x.fillRect(0,0,SW,SH)}else{x.fillStyle='#0f0d0b';x.fillRect(0,0,SW,SH)}
@@ -394,9 +407,9 @@ function build(st){
   go(0)}
 function go(i){if(!story)return;idx=(i+story.slides.length)%story.slides.length;document.querySelectorAll('.slide').forEach((e,k)=>{e.classList.toggle('on',k===idx);if(k===idx)e.querySelectorAll('canvas').forEach(c=>{c.style.animation='none';c.offsetWidth;c.style.animation=''})});
   document.querySelectorAll('.bars b').forEach((b,k)=>b.style.width=k<idx?'100%':'0');t0=performance.now();note()}
-function orig(s){const o=$('#orig');o.innerHTML='';(s.layout==='end'?[]:(s.photos||[])).forEach(n=>{const im=IMG[n-1];if(!im)return;const w=360,c=mk(w,Math.round(w*im.height/im.width));c.getContext('2d').drawImage(im,0,0,c.width,c.height);const f=document.createElement('figure'),cap=document.createElement('figcaption'),cr=!MINE&&CREDITS[n-1];cap.textContent=`#${n}${yearOf(n)?' · '+yearOf(n):''} · untouched`+(cr?` · ${cr.author.slice(0,40)}, ${cr.licence}`:'');f.append(c,cap);o.append(f)});$('.og').hidden=!o.children.length}
+function orig(s){const o=$('#orig');o.innerHTML='';(s.layout==='end'?[]:(s.photos||[])).forEach(n=>{const im=IMG[n-1];if(!im)return;const w=360,c=mk(w,Math.round(w*im.height/im.width));c.getContext('2d').drawImage(im,0,0,c.width,c.height);const f=document.createElement('figure'),cap=document.createElement('figcaption'),cr=!MINE&&CREDITS[n-1];cap.textContent=`#${n}${labelOf(n)?' · '+labelOf(n):''} · untouched`+(cr?` · ${cr.author.slice(0,40)}, ${cr.licence}`:'');f.append(c,cap);o.append(f)});$('.og').hidden=!o.children.length}
 function note(){const s=story.slides[idx];$('#nn').textContent=`Slide ${idx+1} of ${story.slides.length} · ${s.layout}`;$('#nt').textContent=s.word||s.caption||story.title;$('#np').textContent=s.note||'';$('#nw').textContent=s.why?`Why ${s.edit}: ${s.why}.`:'';const c=$('#nc');c.innerHTML='';
-  (s.photos||[]).forEach(n=>{const e=document.createElement('span');e.textContent='photo #'+n+(yearOf(n)?' · '+yearOf(n):'');c.append(e)});if(s.edit){const e=document.createElement('span');e.className='e';e.textContent='edit: '+s.edit+(s.matched?' · matched to the photo':'');c.append(e)}orig(s)}
+  (s.photos||[]).forEach(n=>{const e=document.createElement('span');e.textContent='photo #'+n+(labelOf(n)?' · '+labelOf(n):'');c.append(e)});if(s.edit){const e=document.createElement('span');e.className='e';e.textContent='edit: '+s.edit+(s.matched?' · matched to the photo':'');c.append(e)}orig(s)}
 function tick(now){if(story&&!paused){const p=(now-t0)/DUR;const b=document.querySelectorAll('.bars b')[idx];if(b)b.style.width=Math.min(100,p*100)+'%';if(p>=1)go(idx+1)}else if(paused)t0+=16;raf=requestAnimationFrame(tick)}
 /* a hold pauses; letting go of a hold must not also count as a tap */
 let ht,held=false;const tap=d=>()=>{if(held){held=false;return}go(idx+d)};
@@ -414,7 +427,7 @@ function credits(){const d=$('#cred'),l=$('#credl');l.innerHTML='';d.hidden=MINE
 async function loadArchive(key){const a=ARCH[key];A=key;N=a.n;MINE=false;MASK={};MASKED={...a.masked};
   IMG=await Promise.all(Array.from({length:N},(_,i)=>load(`${a.dir}p${String(i+1).padStart(2,'0')}.jpg`)));
   await Promise.all(Object.keys(MASKED).map(async n=>{try{MASK[n]=await load(`${a.mask}p${String(n).padStart(2,'0')}.png`)}catch(_){}}));
-  CREDITS=[];if(a.credits){try{CREDITS=await (await fetch(a.credits)).json()}catch(_){}}META=CREDITS.map(c=>({year:c.year||null}));
+  CREDITS=[];if(a.credits){try{CREDITS=await (await fetch(a.credits)).json()}catch(_){}}setMeta(CREDITS.map(c=>({year:c.year||null,t:c.date&&/^\d{4}-\d\d-\d\d/.test(c.date)?Date.parse(c.date):null})));FOCUS=a.focus||{};
   tiles();build(JSON.parse(document.getElementById(a.saved).textContent));credits();
   document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===key)))}
 document.querySelectorAll('.samp button').forEach(b=>b.addEventListener('click',async()=>{if(busy)return;status('Loading the sample…');try{await loadArchive(b.dataset.a);status('')}catch(_){status('That sample did not load.',true)}}));
@@ -422,29 +435,31 @@ function tileOf(im){const c=mk(24,24),x=c.getContext('2d',{willReadFrequently:tr
 function tiles(){TILE=IMG.map(tileOf)}   /* TILE[n-1] is always photo n; extra mosaic tiles go after */
 /* the automatic cut (no AI): an opener, a shuffled mix of slide types chosen for what the photos suit, a payoff, an end card.
    Each run differs. */
-/* an archive that spans years is told in time: cover, then & now, a timeline, its busiest year, a detail, the span, the payoff */
+/* an archive told in time (years, or days for a single event): cover, then & now, a timeline, its busiest stretch, a detail, the span, the payoff */
 function occasionPlan(o){
-  const all=IMG.map((_,i)=>i+1),R=Math.random,one=a=>a[Math.floor(R()*a.length)],yr=n=>yearOf(n)||0,byY=[...all].sort((a,b)=>yr(a)-yr(b)),y0=yr(byY[0]),y1=yr(byY[byY.length-1]);
+  const all=IMG.map((_,i)=>i+1),R=Math.random,one=a=>a[Math.floor(R()*a.length)],tm=n=>timeOf(n)||Date.UTC(yearOf(n)||0,6,1),lab=n=>labelOf(n),byT=[...all].sort((a,b)=>tm(a)-tm(b));
+  const first=byT[0],last=byT[byT.length-1],ys=all.map(yearOf).filter(Boolean),yspan=ys.length?Math.max(...ys)-Math.min(...ys):0,days=Math.round((tm(last)-tm(first))/864e5);
   const who=(o.subject||$('#place').value.trim()||'').toUpperCase().slice(0,12),occ=o.occasion||'',used=new Set(),take=(l,c=1)=>{const out=l.filter(n=>!used.has(n)).slice(0,c);out.forEach(n=>used.add(n));return out};
-  const tall=n=>IMG[n-1].height>=IMG[n-1].width*.95,sl=[];
-  const coverP=[...byY].reverse().find(tall)||byY[byY.length-1];
-  sl.push({layout:'cover',photos:take([coverP]),edit:'auto',word:who||'ARCHIVE',caption:[occ,`${y0} – ${y1}`,`${all.length} frames from the archive`].filter(Boolean).join(' / '),note:`Opens like a magazine cover: the archive from ${y0} to ${y1}.`});
-  const thenP=byY.find(n=>!used.has(n)),nowP=[...byY].reverse().find(n=>!used.has(n)&&n!==thenP);
-  if(thenP&&nowP)sl.push({layout:'split',photos:take([thenP,nowP],2),edit:'auto',word:'THEN & NOW',caption:`${yr(thenP)} / ${yr(nowP)}`,note:'The earliest and the latest frames in the archive, on one diagonal.'});
-  const ys=[...new Set(byY.map(yr))],pickY=ys.length<=4?ys:[0,1,2,3].map(i=>ys[Math.round(i*(ys.length-1)/3)]),tl=pickY.map(y=>byY.find(n=>yr(n)===y&&!used.has(n))).filter(Boolean);
-  if(tl.length>=3)sl.push({layout:'years',photos:take(tl,4),edit:'auto',word:one(['THE YEARS','OVER TIME','A TIMELINE']),note:'One frame from each stretch of the archive, in order.'});
-  const cnt={};byY.forEach(n=>cnt[yr(n)]=(cnt[yr(n)]||0)+1);const busy=Number(Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]),sess=byY.filter(n=>yr(n)===busy&&!used.has(n));
-  if(sess.length>=4)sl.push(one([{layout:'filmstrip',photos:take(sess,4),edit:'auto',word:String(busy),caption:'this one',note:`${cnt[busy]} frames from ${busy}, the busiest year in the archive; the keeper circled.`},
-    {layout:'polaroids',photos:take(sess,3),edit:'auto',word:String(busy),caption:`${busy}, frame by frame`,note:`The busiest year in the archive (${cnt[busy]} frames) as a polaroid spread.`},
-    {layout:'grid4',photos:take(sess,4),edit:'auto',word:String(busy),caption:`${cnt[busy]} frames from one year`,note:`The busiest year in the archive, four frames under one grade.`}]));
-  const faces=all.filter(n=>!used.has(n)&&tall(n));if(faces.length>=2&&R()<.5){const f=[faces[0],faces[faces.length-1]];if(yr(f[0])!==yr(f[1]))sl.push({layout:'stack2',photos:take(f,2),edit:'auto',word:'FACES',caption:`${yr(f[0])} and ${yr(f[1])}`,note:'Two portraits from different years, one above the other.'})}
-  const det=all.filter(n=>!used.has(n)).sort((a,b)=>stats(b).std-stats(a).std)[0];if(det)sl.push({layout:'detail',photos:take([det]),edit:'auto',word:one(['DETAILS','LOOK CLOSER']),caption:String(yr(det)||''),note:'A magnifier on the most detailed frame.'});
-  if(y1-y0>=3)sl.push({layout:'number',photos:take(all.filter(n=>!used.has(n)).slice(-1)),edit:'mono',word:String(y1-y0),caption:`years in the archive, ${y0} to ${y1}`,note:'The one number the archive itself proves: how many years it covers.'});
-  sl.push({layout:'mosaic',photos:[coverP],word:`${all.length} PHOTOS`,caption:`${y0} to ${y1}, built from all of them`,note:'The cover photo rebuilt from tiles of every photo in the archive.'});
+  const tall=n=>IMG[n-1].height>=IMG[n-1].width*.95,sl=[],range=`${lab(first)} – ${lab(last)}${yspan<3&&ys.length?', '+ys[0]:''}`;
+  const coverP=o.coverPhoto||[...byT].reverse().find(tall)||last;
+  sl.push({layout:'cover',photos:take([coverP]),edit:'auto',word:who||'ARCHIVE',caption:[occ,range,`${all.length} frames from the archive`].filter(Boolean).join(' / '),note:`Opens like a magazine cover: the archive from ${range}.`});
+  const thenP=byT.find(n=>!used.has(n)),nowP=[...byT].reverse().find(n=>!used.has(n)&&n!==thenP);
+  if(thenP&&nowP&&lab(thenP)!==lab(nowP))sl.push({layout:'split',photos:take([thenP,nowP],2),edit:'auto',word:'THEN & NOW',caption:`${lab(thenP)} / ${lab(nowP)}`,note:'The earliest and the latest frames in the archive, on one diagonal.'});
+  const ls=[...new Set(byT.filter(n=>!used.has(n)).map(lab))],pick=ls.length<=4?ls:[0,1,2,3].map(i=>ls[Math.round(i*(ls.length-1)/3)]),tl=pick.map(l=>byT.find(n=>lab(n)===l&&!used.has(n))).filter(Boolean);
+  if(tl.length>=3)sl.push({layout:'years',photos:take(tl,4),edit:'auto',word:one(['THE STORY','IN ORDER','A TIMELINE']),note:'One frame from each stretch of the archive, in order.'});
+  const cnt={};byT.forEach(n=>cnt[lab(n)]=(cnt[lab(n)]||0)+1);const busy=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],sess=byT.filter(n=>lab(n)===busy&&!used.has(n));
+  if(sess.length>=4)sl.push(one([{layout:'filmstrip',photos:take(sess,4),edit:'auto',word:busy.toUpperCase(),caption:'this one',note:`${cnt[busy]} frames from ${busy}, the busiest stretch of the archive; the keeper circled.`},
+    {layout:'polaroids',photos:take(sess,3),edit:'auto',word:busy.toUpperCase(),caption:`${busy}, frame by frame`,note:`The busiest stretch of the archive (${cnt[busy]} frames) as a polaroid spread.`},
+    {layout:'grid4',photos:take(sess,4),edit:'auto',word:busy.toUpperCase(),caption:`${cnt[busy]} frames from ${busy}`,note:'The busiest stretch of the archive, four frames under one grade.'}]));
+  const det=all.filter(n=>!used.has(n)).sort((a,b)=>stats(b).std-stats(a).std)[0];if(det)sl.push({layout:'detail',photos:take([det]),edit:'auto',word:one(['DETAILS','LOOK CLOSER']),caption:lab(det),note:'A magnifier on the most detailed frame.'});
+  if(yspan>=3)sl.push({layout:'number',photos:take(all.filter(n=>!used.has(n)).slice(-1)),edit:'mono',word:String(yspan),caption:`years in the archive, ${lab(first)} to ${lab(last)}`,note:'The one number the archive itself proves: how many years it covers.'});
+  else if(days>=2)sl.push({layout:'number',photos:take(all.filter(n=>!used.has(n)).slice(-1)),edit:'mono',word:String(days),caption:`days, ${lab(first)} to ${lab(last)}`,note:'The one number the archive itself proves: how many days it covers.'});
+  sl.push({layout:'mosaic',photos:[coverP],word:`${all.length} PHOTOS`,caption:`${range}, built from all of them`,note:'The cover photo rebuilt from tiles of every photo in the archive.'});
   sl.push({layout:'end',photos:[],note:'Closing card: a filmstrip of the frames the story used.'});
-  return {title:(occ&&who?`${occ}, ${who[0]+who.slice(1).toLowerCase()}`:(o.title||'The archive')).slice(0,30),slides:sl}}
+  return {title:(occ&&who?`${occ}: ${o.subject||who}`:(o.title||'The archive')).slice(0,30),slides:sl}}
 function autoPlan(o={}){
-  {const ys=IMG.map((_,i)=>yearOf(i+1)).filter(Boolean);if(ys.length>=IMG.length*.6&&new Set(ys).size>=3&&Math.max(...ys)-Math.min(...ys)>=3)return occasionPlan(o)}
+  if(!(!MINE&&ARCH[A].timeline===false)){const ts=IMG.map((_,i)=>timeOf(i+1)||(yearOf(i+1)?Date.UTC(yearOf(i+1),6,1):0)).filter(Boolean),ls=new Set(IMG.map((_,i)=>labelOf(i+1)).filter(Boolean));
+   if(ts.length>=IMG.length*.6&&ls.size>=3&&Math.max(...ts)-Math.min(...ts)>=2*864e5)return occasionPlan(o)}
   const all=IMG.map((_,i)=>i+1),R=Math.random,shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a},one=a=>a[Math.floor(R()*a.length)];
   const st=n=>stats(n),asp=n=>IMG[n-1].width/IMG[n-1].height,used=new Set(),fresh=l=>l.filter(n=>!used.has(n));
   const take=(c,pref=[])=>{const out=[];for(const n of [...fresh(pref),...shuffle(fresh(all)),...shuffle([...all])])if(out.length<c&&!out.includes(n))out.push(n);out.forEach(n=>used.add(n));return out};
@@ -473,10 +488,10 @@ function autoPlan(o={}){
 let LASTO={};
 async function useImages(out,o={}){LASTO=o;
   if(out.length<4){status('Need at least 4 photos that open here (JPEG, PNG or WebP; on a Windows laptop HEIC photos will not open).',true);return false}
-  IMG=out;N=out.length;MASK={};MASKED={};MINE=true;META=o.meta||[];credits();document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed','false'));status('Grading your photos…');await new Promise(z=>setTimeout(z,20));
+  IMG=out;N=out.length;MASK={};MASKED={};MINE=true;setMeta(o.meta||[]);FOCUS={};credits();document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed','false'));status('Grading your photos…');await new Promise(z=>setTimeout(z,20));
   tiles();if(o.tiles)TILE=TILE.concat(o.tiles.map(tileOf));
   build(autoPlan(o));status(`${N} photos loaded. This first cut is automatic; press the pink button for Claude's version.`);return true}
-$('#remix').addEventListener('click',()=>{if(!IMG.length)return;const o=MINE?LASTO:{word:ARCH[A].place,subject:ARCH[A].subject,occasion:ARCH[A].occasion,title:`${ARCH[A].place}, remixed`};const st=autoPlan(o);build(st);status(`A new automatic cut (no AI): ${st.slides.map(s=>s.layout).join(' · ')}.`)});
+$('#remix').addEventListener('click',()=>{if(!IMG.length)return;const o=MINE?LASTO:{word:ARCH[A].place,subject:ARCH[A].subject,occasion:ARCH[A].occasion,title:`${ARCH[A].place}, remixed`,coverPhoto:ARCH[A].cover};const st=autoPlan(o);build(st);status(`A new automatic cut (no AI): ${st.slides.map(s=>s.layout).join(' · ')}.`)});
 window.AS={useImages,status,pickEdit,stats,play:st=>build(st),plan:o=>autoPlan(o||{}),shot:(n,w,h,e)=>shot(n,w,h,e),setAdapt:v=>{ADAPT=!!v},photoCount:()=>N};
 $('#files').addEventListener('change',async e=>{
   const fs=[...e.target.files].slice(0,30);if(!fs.length)return;status(`Reading ${fs.length} photos on this device…`);
@@ -484,9 +499,9 @@ $('#files').addEventListener('change',async e=>{
   useImages(out)});
 
 /* ---- Claude as art director ---- */
-function sheet(){const cols=6,cw=200,ch=134,c=mk(cols*cw,Math.ceil(IMG.length/cols)*ch),x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);IMG.forEach((im,i)=>{const X=(i%cols)*cw,Y=Math.floor(i/cols)*ch;coverF(x,im,X+2,Y+2,cw-4,ch-4);const lab=yearOf(i+1)?`${i+1} · ${yearOf(i+1)}`:String(i+1);x.font='bold 17px sans-serif';x.fillStyle='#000';x.fillRect(X+2,Y+2,x.measureText(lab).width+10,22);x.fillStyle='#ffd34d';x.fillText(lab,X+6,Y+19)});return new Promise(ok=>c.toBlob(ok,'image/jpeg',.85))}
+function sheet(){const cols=6,cw=200,ch=134,c=mk(cols*cw,Math.ceil(IMG.length/cols)*ch),x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);IMG.forEach((im,i)=>{const X=(i%cols)*cw,Y=Math.floor(i/cols)*ch;coverF(x,im,X+2,Y+2,cw-4,ch-4);const lab=labelOf(i+1)?`${i+1} · ${labelOf(i+1)}`:String(i+1);x.font='bold 17px sans-serif';x.fillStyle='#000';x.fillRect(X+2,Y+2,x.measureText(lab).width+10,22);x.fillStyle='#ffd34d';x.fillText(lab,X+6,Y+19)});return new Promise(ok=>c.toBlob(ok,'image/jpeg',.85))}
 const PROMPT=()=>`You are the art director of an Instagram story made from a photo archive. Attached is ONE contact sheet: ${N} photos, numbered in yellow.${$('#place').value.trim()?` The owner says these photos are from: ${$('#place').value.trim().slice(0,40)}. Use that name as the opening word.`:' If you confidently recognise the place, use its name as the opening word.'}
-${(()=>{const ys=IMG.map((_,i)=>yearOf(i+1)).filter(Boolean);if(new Set(ys).size<3)return '';const oc=!MINE&&ARCH[A].occasion?` The occasion: ${ARCH[A].occasion}${ARCH[A].subject?', '+ARCH[A].subject:''}.`:'';return `Each label also shows the year the photo was taken: this archive runs from ${Math.min(...ys)} to ${Math.max(...ys)}, so tell it in time (then → now).${oc}\n`})()}Plan a 7-slide story with a clear arc (an opening, a middle, a payoff). Real photos only: no generated images. Never state facts the photos and their years don't show (no scores, records or statistics).
+${(()=>{const ls=IMG.map((_,i)=>labelOf(i+1)).filter(Boolean);if(new Set(ls).size<3||(!MINE&&ARCH[A].timeline===false))return '';const ys=IMG.map((_,i)=>yearOf(i+1)).filter(Boolean);const oc=!MINE&&ARCH[A].occasion?` The occasion: ${ARCH[A].occasion}${ARCH[A].subject?', '+ARCH[A].subject:''}.`:'';return `Each label also shows when the photo was taken (${ls[0]} … ${ls[ls.length-1]}${new Set(ys).size<2&&ys.length?', '+ys[0]:''}), so tell it in time, in order.${oc}\n`})()}Plan a 7-slide story with a clear arc (an opening, a middle, a payoff). Real photos only: no generated images. Never state facts the photos and their years don't show (no scores, records or statistics).
 Layouts (photo counts are exact):
 - depth: 1 photo; a huge one-word title sits behind the landscape like a phone lock screen. ${MINE?'Any photo can use it; the title is laid over the top of the photo, so pick photos with calm space at the top.':`ONLY photos ${Object.keys(MASK).join(', ')} can use it.`}
 - beforeafter: 1 photo; the raw scan wipes into your edit. Use once.
@@ -502,8 +517,8 @@ Layouts (photo counts are exact):
 - postcard: 2 photos: the postcard, and a stamp cut from the second; word is the place; caption is a handwritten line.
 - huestrip: no photos; every photo squeezed into one thin line of its own colours (sky at the top, ground at the bottom), sorted into a spectrum. A payoff, like mosaic; use one or the other.
 - cover: 1 photo as a magazine cover; word is the masthead; caption is up to 3 cover lines separated by " / ".
-- years: 3-4 photos from different years as a timeline with their years (only when photos carry years).
-- number: 1 photo as a dark backdrop; word is ONE number the archive itself shows (years it covers, photos in it); caption says what it counts.
+- years: 3-4 photos from different dates as a timeline with their dates (only when photos carry dates).
+- number: 1 photo as a dark backdrop; word is ONE number the archive itself shows (years or days it covers, photos in it); caption says what it counts.
 Edits: warm, teal, punchy, faded, mono, golden (warm highlights, deep shadows: sunsets, lamplight), or auto (the page reads each photo's light and colour and picks the grade that suits it; a collage gets one shared grade). Use auto unless you have a reason; when you choose one yourself, say why in the note.
 Vary it: use at least 5 different layouts and no layout more than twice; pick layouts for what each photo suits. Each slide: layout, photos, edit, word (one punchy word, max 10 letters), caption (max 6 words), note (one sentence: why these frames and this edit, naming what you see).
 Reply with ONLY JSON: {"title":"2-4 word story title","slides":[{"layout":"","photos":[],"edit":"","word":"","caption":"","note":""}]}`;
@@ -543,17 +558,19 @@ ask.addEventListener('click',async()=>{if(busy){busy.abort();return}busy=new Abo
 {"layout":"end","photos":[],"note":"Closing card: a filmstrip of the frames the story used."}
 ]}
 </script>
-<script type="application/json" id="saved-virat">
-{"title":"Happy birthday, Virat","slides":[
-{"layout":"cover","photos":[19],"edit":"auto","word":"VIRAT","caption":"happy birthday / 2010 – 2025 / 20 frames from the archive","note":"The cover is the 2018 Trent Bridge century: bat raised, helmet off. Fifteen years of archive behind it."},
-{"layout":"split","photos":[1,20],"edit":"auto","word":"THEN & NOW","caption":"2010 / 2025","note":"The first frame in the archive, a 2010 one-dayer against New Zealand, against the last one, in a suit at Wimbledon in 2025."},
-{"layout":"polaroids","photos":[4,5,3],"edit":"auto","word":"EARLY DAYS","caption":"2010 and 2012","note":"Three frames from 2010 and 2012: celebrating with the team, a word with a teammate, a moment with Yuvraj Singh."},
-{"layout":"years","photos":[2,6,8,18],"edit":"auto","word":"THE YEARS","caption":"","note":"One frame from each stretch: diving in 2010, batting in 2013, the 2015 World Cup, Trent Bridge in 2018."},
-{"layout":"filmstrip","photos":[12,10,11,13],"edit":"auto","word":"2015","caption":"this one","note":"2015 is the archive's busiest year, mostly training frames from early in the year; four of them on a strip, the keeper circled."},
-{"layout":"detail","photos":[15],"edit":"auto","word":"DETAILS","caption":"the bat, on display in Pune","spot":[0.48,0.69],"note":"His bat in a display case at a cricket museum in Pune; the magnifier goes to the most detailed part of the frame."},
-{"layout":"stack2","photos":[17,16],"edit":"auto","word":"CAPTAIN","caption":"","note":"Two portraits from the captain years, 2017 and 2018."},
-{"layout":"number","photos":[9],"edit":"mono","word":"15","caption":"years in the archive, 2010 to 2025","note":"The one number the archive itself proves: how many years it covers. No invented statistics."},
-{"layout":"mosaic","photos":[16],"edit":"","word":"20 PHOTOS","caption":"2010 to 2025, built from all of them","note":"The 2017 portrait rebuilt from tiles of every photo in the archive."},
+<script type="application/json" id="saved-apollo">
+{"title":"Apollo 11: eight days","slides":[
+{"layout":"cover","photos":[4],"edit":"auto","word":"APOLLO 11","caption":"July 16 – 24, 1969 / three men, eight days / 20 frames from NASA's archive","note":"Opens on liftoff from Pad 39A: the Saturn V clearing the tower over the water."},
+{"layout":"polaroids","photos":[1,2,3],"edit":"auto","word":"THE CREW","caption":"Armstrong, Collins, Aldrin","note":"The official crew portrait, the walk-out on launch morning, and the Saturn V waiting on the pad."},
+{"layout":"pan","photos":[5],"edit":"auto","word":"LIFTOFF","caption":"Jul 16 · 9:32 am EDT","note":"Liftoff from a camera right beside the rocket, panned so the whole frame is seen."},
+{"layout":"detail","photos":[9],"edit":"auto","word":"HOUSTON","caption":"Jul 20 · the moonwalk, live","spot":[0.8,0.27],"note":"Mission Control during the moonwalk; the magnifier goes to the big screen showing the TV picture from the Moon."},
+{"layout":"stack2","photos":[10,11],"edit":"auto","word":"JULY 20","caption":"","note":"Aldrin climbing down Eagle's ladder, then standing on the Moon with Armstrong reflected in his visor."},
+{"layout":"detail","photos":[12],"edit":"auto","word":"ONE SMALL STEP","caption":"a bootprint in the lunar soil","spot":[0.68,0.6],"note":"The bootprint photograph; the magnifier goes to the tread."},
+{"layout":"filmstrip","photos":[13,14,15,8],"edit":"auto","word":"THE SURFACE","caption":"this one","note":"Four frames: Aldrin beside the flag (circled), Eagle on the surface, Aldrin back inside the lander, Eagle rising to meet Columbia with the Earth on the horizon."},
+{"layout":"years","photos":[3,16,14,17],"edit":"auto","word":"EIGHT DAYS","caption":"","note":"The mission in four dates: on the pad, Earthrise from lunar orbit, Eagle on the Moon, splashdown."},
+{"layout":"stack2","photos":[17,18],"edit":"auto","word":"HOME","caption":"Jul 24 · splashdown, then quarantine","note":"Columbia in the Pacific with the recovery raft, then the crew behind the quarantine window as President Nixon welcomes them aboard the Hornet."},
+{"layout":"number","photos":[20],"edit":"mono","word":"8","caption":"days, Jul 16 to Jul 24","note":"The one number the archive itself proves: launch to splashdown."},
+{"layout":"mosaic","photos":[11],"edit":"","word":"20 PHOTOS","caption":"Jul 20, 1969, built from the whole mission","note":"The visor portrait rebuilt from tiles of every photo in the archive."},
 {"layout":"end","photos":[],"note":"Closing card: a filmstrip of the frames the story used."}
 ]}
 </script>
