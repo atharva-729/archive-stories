@@ -1,6 +1,6 @@
 # Handoff: where Archive Stories stands (10 Dec 2026)
 
-For the next Claude Code session, and for Atharva. Read this with `CLAUDE.md` (rules, file map, how to check a change) and `README.md` (the phased plan). Everything below is the state of the `main` branch at the time of writing.
+For the next Claude Code session, and for Atharva. **Latest session: `SESSION-2026-12-10.md`** (Save pictures, Save video, the UI rework, the claude.ai copy). Read this with `CLAUDE.md` (rules, file map, how to check a change) and `README.md` (the phased plan). Everything below is the state of the `main` branch at the time of writing.
 
 ## The idea in one paragraph
 
@@ -8,8 +8,8 @@ A photo archive goes in; an edited, Instagram-style story comes out. Claude acts
 
 ## What's live
 
-- **GitHub Pages:** https://atharva-729.github.io/archive-stories/ (built from `main`, repo root). Works on a phone. The pink "Let Claude direct" button does nothing here (see below); everything else works.
-- **A copy on claude.ai** (owner-only, shared by invite) where the pink button works with the viewer's own Claude login. It's updated from Atharva's laptop only; a phone session can't update it. Don't worry about keeping it in step.
+- **GitHub Pages:** https://atharva-729.github.io/archive-stories/ (built from `main`, repo root). Works on a phone. Everything works except Claude directing; its ✨ button there links to the claude.ai copy.
+- **A copy on claude.ai:** https://claude.ai/artifact/HkS6zjRrA3824HGcyTZSwu (public). The ✨ button works with the viewer's own Claude login; saves go through the `downloads` capability. Any Claude Code session with the claude-artifacts tools can update it: see `SESSION-2026-12-10.md`.
 
 ## What's built (all done and checked)
 
