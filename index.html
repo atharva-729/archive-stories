@@ -55,7 +55,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .note{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
 .note h2{font:600 13px Inter;color:var(--mute);margin:0 0 6px}
 .note h3{font:400 26px/1.1 Anton,Impact,sans-serif;margin:0 0 8px;letter-spacing:.01em}
-.note p{margin:0 0 10px;font-size:15px}
+.note p{margin:0 0 10px;font-size:15px}.note .why{color:var(--mute);font-size:14px;margin-top:-4px}.note .why:empty{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px}
 .chips span{border:1px solid var(--line);border-radius:999px;padding:2px 9px}
 .og{margin-top:14px!important}.orig{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}.orig figure{margin:0}.orig canvas{width:100%;height:auto;display:block;border-radius:6px}.orig figcaption{font-size:12px;color:var(--mute);margin-top:3px}
@@ -112,6 +112,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
       <h2 id="nn">Slide 1</h2>
       <h3 id="nt"></h3>
       <p id="np"></p>
+      <p id="nw" class="why"></p>
       <div class="chips" id="nc"></div>
       <h2 class="og">Originals in this slide</h2>
       <div class="orig" id="orig"></div>
@@ -143,26 +144,66 @@ const PRESET={
  punchy:{con:1.24,sat:1.4,vib:.6,lift:0,grain:3,vig:.22},
  faded:{con:.92,sat:1.02,vib:.3,lift:22,r:1.04,b:.97,grain:8,vig:.2},
  mono:{con:1.28,sat:0,lift:8,r:1.04,b:.95,grain:14,vig:.4},
+ golden:{con:1.18,sat:1.12,vib:.35,lift:0,r:1.04,b:.93,hiWarm:34,shade:.86,grain:5,vig:.36},
  raw:null};
+/* grades adapt to the photo they land on: an already-colourful photo gets a gentler colour boost (no neon),
+   an already-contrasty one less contrast, and dark or bright frames are pulled halfway toward a normal exposure */
+let ADAPT=true;
 function grade(c,name){
   const p=PRESET[name];if(!p)return c;const x=c.getContext('2d',{willReadFrequently:true}),im=x.getImageData(0,0,c.width,c.height),d=im.data;
-  for(let i=0;i<d.length;i+=4){let r=d[i],g=d[i+1],b=d[i+2];const l=.299*r+.587*g+.114*b;
-    const s0=(Math.max(r,g,b)-Math.min(r,g,b))/255,sf=p.sat*(1+(p.vib||0)*(1-s0));r=l+(r-l)*sf;g=l+(g-l)*sf;b=l+(b-l)*sf;
-    r=(r-128)*p.con+128;g=(g-128)*p.con+128;b=(b-128)*p.con+128;
+  let satK=1,conK=1,lut=null;
+  if(ADAPT){let sm=0,lm=0,l2=0,k=0;for(let i=0;i<d.length;i+=64){const r=d[i],g=d[i+1],b=d[i+2],M=Math.max(r,g,b),l=.299*r+.587*g+.114*b;sm+=M?(M-Math.min(r,g,b))/M:0;lm+=l;l2+=l*l;k++}
+    sm/=k;lm/=k;const sd=Math.sqrt(Math.max(0,l2/k-lm*lm));
+    if(p.sat)satK=Math.max(.4,Math.min(1,1-(sm-.3)*1.8));
+    if(p.con>1)conK=Math.max(.3,Math.min(1,(74-sd)/30));
+    let e=Math.log(118/255)/Math.log(Math.min(235,Math.max(25,lm))/255);e=1+(Math.max(.7,Math.min(1.4,e))-1)*.5;
+    if(Math.abs(e-1)>.02){lut=new Uint8ClampedArray(256);for(let v=0;v<256;v++)lut[v]=255*Math.pow(v/255,e)}}
+  const con=1+(p.con-1)*conK;
+  for(let i=0;i<d.length;i+=4){let r=d[i],g=d[i+1],b=d[i+2];if(lut){r=lut[r];g=lut[g];b=lut[b]}const l=.299*r+.587*g+.114*b;
+    const s0=(Math.max(r,g,b)-Math.min(r,g,b))/255,sf0=p.sat*(1+(p.vib||0)*(1-s0)),sf=p.sat?1+(sf0-1)*satK:0;r=l+(r-l)*sf;g=l+(g-l)*sf;b=l+(b-l)*sf;
+    r=(r-128)*con+128;g=(g-128)*con+128;b=(b-128)*con+128;
     if(p.split){const t=l/255-.5;r+=t*p.split;b-=t*p.split;g-=Math.abs(t)*4;}
+    if(p.hiWarm){const t=Math.max(0,l/255-.42);r+=t*p.hiWarm;g+=t*p.hiWarm*.45;b-=t*p.hiWarm*.7;if(l<70){const q=p.shade+(1-p.shade)*l/70;r*=q;g*=q;b*=q}}
     r=r*(p.r||1);g=g*(p.g||1);b=b*(p.b||1);
     const k=p.lift/255;r=r*(1-k)+p.lift;g=g*(1-k)+p.lift;b=b*(1-k)+p.lift;
     const n=(Math.random()-.5)*p.grain;d[i]=r+n;d[i+1]=g+n;d[i+2]=b+n}
   x.putImageData(im,0,0);
   if(p.vig){const g=x.createRadialGradient(c.width/2,c.height/2,c.height*.25,c.width/2,c.height/2,c.height*.75);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${p.vig})`);x.fillStyle=g;x.fillRect(0,0,c.width,c.height)}
   return c}
+/* ---- matching the edit to the photo: read its light and colour, pick the grade that suits it, say why ---- */
+const STAT=new WeakMap();
+function stats(n){const im=IMG[n-1];if(STAT.has(im))return STAT.get(im);const w=96,h=Math.max(8,Math.round(96*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,T=w*h;let L=0,L2=0,S=0,blue=0,warm=0,skin=0,red=0;
+  for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],M=Math.max(r,g,b),m=Math.min(r,g,b),l=.299*r+.587*g+.114*b,sv=M?(M-m)/M:0;L+=l;L2+=l*l;S+=sv;
+    let hh=0;if(M!==m){hh=M===r?((g-b)/(M-m)+6)%6:M===g?(b-r)/(M-m)+2:(r-g)/(M-m)+4;hh*=60}
+    if(sv>.18&&M>70&&hh>=175&&hh<=255)blue++;
+    if(sv>.25&&M>80&&hh>=18&&hh<=55)warm++;
+    if(sv>.4&&(hh<18||hh>335))red++;
+    const cb=128-.169*r-.331*g+.5*b,cr=128+.5*r-.419*g-.081*b;if(cr>140&&cr<175&&cb>85&&cb<128&&l>60&&l<230)skin++}
+  const mean=L/T,st={mean,std:Math.sqrt(Math.max(0,L2/T-mean*mean)),sat:S/T,blue:blue/T,warm:warm/T,skin:skin/T,red:red/T};STAT.set(im,st);return st}
+const pct=v=>Math.round(v*100)+'%';
+function pickEdit(n){const s=stats(n);
+  if(s.mean<70)return s.sat>.3?['punchy','a low-light frame: lift the shadows and keep the lights vivid']:['mono','dark and nearly colourless: black and white suits it'];
+  if(s.warm+s.red>.35&&s.sat>.42&&s.blue<.06&&s.mean<135)return ['golden','sunset or lamp-lit colour with no blue sky: warm the highlights and deepen the shadows'];
+  if(s.blue>.3)return ['teal',`water or sky fills ${pct(s.blue)} of the frame: teal-and-gold pulls it apart from the warm parts`];
+  if(s.blue>.12&&s.warm>.2)return ['teal',`warm stone (${pct(s.warm)}) against blue sky (${pct(s.blue)}): teal-and-gold makes the two pop apart`];
+  if(s.sat<.1)return s.mean>135?['faded','pale, hazy light: a soft matte grade keeps it airy']:['mono','almost no colour to start with: commit to black and white'];
+  if(s.std<40)return ['punchy','flat, hazy light: more contrast and colour'];
+  if(s.sat>.5)return ['faded','already very colourful: a soft matte grade keeps it from going neon'];
+  if(s.warm>.25||s.skin>.12)return ['warm',s.warm>=s.skin?`warm stone and earth tones (${pct(s.warm)} of the frame): a warm film grade`:'skin tones: a warm film grade flatters them'];
+  return ['punchy','even, everyday light: a little more contrast and colour']}
+/* a collage gets one shared grade, the one that suits most of its photos */
+function groupEdit(ns){const picks=ns.map(pickEdit),cnt={};picks.forEach(([e])=>cnt[e]=(cnt[e]||0)+1);const best=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],why=picks.find(p=>p[0]===best)[1];
+  return ns.length>1?[best,`${cnt[best]} of ${ns.length} photos call for it; ${why.split(':')[0]}`]:[best,why]}
 /* slides are laid out in 720x1280 units but drawn at 1080x1920 (Instagram's size): K is the pixel density */
 const K=1.5,mkL=(w,h)=>{const c=mk(Math.round(w*K),Math.round(h*K));c.getContext('2d').scale(K,K);return c};
 function shot(n,w,h,edit,fx=.5,fy=.5){const c=mk(Math.round(w*K),Math.round(h*K));coverF(c.getContext('2d'),IMG[n-1],0,0,c.width,c.height,fx,fy);return grade(c,edit)}
 /* wide photos are shown whole on a soft blurred copy of themselves, like Instagram does, instead of cut to a narrow strip */
 const wide=n=>{const im=IMG[n-1];return im.width/im.height>1.15};
-function fitPhoto(x,n,edit,cy=.56){const im=IMG[n-1],ph=SW*im.height/im.width,y=SH*cy-ph/2,t=mk(18,32),u=mk(72,128),ux=u.getContext('2d');
-  coverF(t.getContext('2d'),im,0,0,18,32);ux.imageSmoothingQuality='high';ux.drawImage(t,0,0,72,128);
+function backdrop(im){const w=180,h=320,a=mk(w,h);coverF(a.getContext('2d'),im,0,0,w,h);const b=mk(w,h),bx=b.getContext('2d');
+  if('filter' in bx){bx.filter='blur(9px)';bx.drawImage(a,-24,-24,w+48,h+48);bx.filter='none';return b}
+  const t=mk(23,40);t.getContext('2d').drawImage(a,0,0,23,40);bx.imageSmoothingQuality='high';bx.drawImage(t,0,0,w,h);return b}   // no canvas filter: shrink and stretch
+function fitPhoto(x,n,edit,cy=.56){const im=IMG[n-1],ph=SW*im.height/im.width,y=SH*cy-ph/2,u=backdrop(im);
   x.save();x.imageSmoothingQuality='high';x.drawImage(u,0,0,SW,SH);x.fillStyle='rgba(0,0,0,.38)';x.fillRect(0,0,SW,SH);x.restore();
   x.drawImage(shot(n,SW,ph,edit),0,y,SW,ph);return {y,ph}}
 /* ---- find the sky, in the browser: colour + smoothness, flood from the top, keep what stands on the ground ---- */
@@ -213,7 +254,7 @@ const L={
  stack2(s){const c=mkL(SW,SH),x=c.getContext('2d'),h=SH/2;s.photos.slice(0,2).forEach((n,i)=>x.drawImage(shot(n,SW,h,s.edit,.5,.4),0,i*h,SW,h));
    const w=(s.word||'').toUpperCase();x.fillStyle='#fff';x.textAlign='center';const fs=fit(x,w,SW*.9,300);x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=40;x.fillText(w,SW/2,h+fs*.36);x.shadowBlur=14;x.shadowColor='rgba(0,0,0,.7)';
    x.font='600 30px Inter';x.fillText(s.caption||'',SW/2,h+fs*.36+48);x.shadowBlur=0;return {cv:[c],kb:true}},
- mosaic(s){const t=s.photos[0],cols=36,rows=64,cs=SW/cols,c=mkL(SW,SH),x=c.getContext('2d'),sm=mk(cols,rows),sx=sm.getContext('2d',{willReadFrequently:true});coverF(sx,IMG[t-1],0,0,cols,rows,MASKED[t]??.6);const d=sx.getImageData(0,0,cols,rows).data;
+ mosaic(s){const t=s.photos[0],cols=54,rows=96,cs=SW/cols,c=mkL(SW,SH),x=c.getContext('2d'),sm=mk(cols,rows),sx=sm.getContext('2d',{willReadFrequently:true});coverF(sx,IMG[t-1],0,0,cols,rows,MASKED[t]??.6);const d=sx.getImageData(0,0,cols,rows).data;
    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const k=(j*cols+i)*4;let best=0,bd=1e9;TILE.forEach((p,q)=>{const a=p.avg,dd=(a[0]-d[k])**2+(a[1]-d[k+1])**2+(a[2]-d[k+2])**2;if(dd<bd){bd=dd;best=q}});x.drawImage(TILE[best].c,i*cs,j*cs,cs,cs);x.fillStyle=`rgba(${d[k]},${d[k+1]},${d[k+2]},.4)`;x.fillRect(i*cs,j*cs,cs,cs)}
    const g=x.createLinearGradient(0,SH*.6,0,SH);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.78)');x.fillStyle=g;x.fillRect(0,SH*.6,SW,SH*.4);
    x.fillStyle='#fff';x.textAlign='center';x.font='64px Anton';x.fillText((s.word||'').toUpperCase(),SW/2,SAFE_B-56);x.font='600 28px Inter';x.fillText(s.caption||'',SW/2,SAFE_B-12);return {cv:[c],kb:true}},
@@ -230,7 +271,8 @@ let TILE=[];
 let story=null,idx=0,t0=0,paused=false,raf=0;
 function build(st){
   story=st;$('#sttl').textContent='· '+st.title;const box=$('#slides'),bars=$('#bars');box.innerHTML='';bars.innerHTML='';
-  st.slides.forEach(s=>{const el=document.createElement('div');el.className='slide';let r;try{r=L[s.layout](s,st)}catch(e){r=L.end(s,st)}
+  st.slides.forEach(s=>{if(s.edit==='auto'&&s.photos&&s.photos.length){const [e,why]=groupEdit(s.photos);s.edit=e;s.why=why;s.matched=true}
+    const el=document.createElement('div');el.className='slide';let r;try{r=L[s.layout](s,st)}catch(e){r=L.end(s,st)}
     r.cv.forEach((cv,i)=>{if(r.kb)cv.classList.add('kb');if(r.wipe&&i===1)cv.classList.add('aft');el.append(cv)});
     if(r.wipe){const t=document.createElement('div');t.className='tag';t.textContent='AI edit: '+s.edit;el.append(t)}
     box.append(el);const b=document.createElement('i');b.append(document.createElement('b'));bars.append(b)});
@@ -238,8 +280,8 @@ function build(st){
 function go(i){if(!story)return;idx=(i+story.slides.length)%story.slides.length;document.querySelectorAll('.slide').forEach((e,k)=>{e.classList.toggle('on',k===idx);if(k===idx)e.querySelectorAll('canvas').forEach(c=>{c.style.animation='none';c.offsetWidth;c.style.animation=''})});
   document.querySelectorAll('.bars b').forEach((b,k)=>b.style.width=k<idx?'100%':'0');t0=performance.now();note()}
 function orig(s){const o=$('#orig');o.innerHTML='';(s.layout==='end'?[]:(s.photos||[])).forEach(n=>{const im=IMG[n-1];if(!im)return;const w=360,c=mk(w,Math.round(w*im.height/im.width));c.getContext('2d').drawImage(im,0,0,c.width,c.height);const f=document.createElement('figure'),cap=document.createElement('figcaption'),cr=!MINE&&CREDITS[n-1];cap.textContent=`#${n} · untouched`+(cr?` · ${cr.author.slice(0,40)}, ${cr.licence}`:'');f.append(c,cap);o.append(f)});$('.og').hidden=!o.children.length}
-function note(){const s=story.slides[idx];$('#nn').textContent=`Slide ${idx+1} of ${story.slides.length} · ${s.layout}`;$('#nt').textContent=s.word||s.caption||story.title;$('#np').textContent=s.note||'';const c=$('#nc');c.innerHTML='';
-  (s.photos||[]).forEach(n=>{const e=document.createElement('span');e.textContent='photo #'+n;c.append(e)});if(s.edit){const e=document.createElement('span');e.className='e';e.textContent='edit: '+s.edit;c.append(e)}orig(s)}
+function note(){const s=story.slides[idx];$('#nn').textContent=`Slide ${idx+1} of ${story.slides.length} · ${s.layout}`;$('#nt').textContent=s.word||s.caption||story.title;$('#np').textContent=s.note||'';$('#nw').textContent=s.why?`Why ${s.edit}: ${s.why}.`:'';const c=$('#nc');c.innerHTML='';
+  (s.photos||[]).forEach(n=>{const e=document.createElement('span');e.textContent='photo #'+n;c.append(e)});if(s.edit){const e=document.createElement('span');e.className='e';e.textContent='edit: '+s.edit+(s.matched?' · matched to the photo':'');c.append(e)}orig(s)}
 function tick(now){if(story&&!paused){const p=(now-t0)/DUR;const b=document.querySelectorAll('.bars b')[idx];if(b)b.style.width=Math.min(100,p*100)+'%';if(p>=1)go(idx+1)}else if(paused)t0+=16;raf=requestAnimationFrame(tick)}
 /* a hold pauses; letting go of a hold must not also count as a tap */
 let ht,held=false;const tap=d=>()=>{if(held){held=false;return}go(idx+d)};
@@ -249,6 +291,7 @@ document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(idx+1);if(e.k
 $('#replay').addEventListener('click',()=>{if(MINE){go(0);return}build(JSON.parse(document.getElementById(ARCH[A].saved).textContent));status('Showing the saved story.')});
 /* reel export (reel/export.js): the slides as drawn, for the music renderer */
 window.archiveStory=()=>story;
+if(typeof claude!=='undefined')$('#reel').hidden=true;   // claude.ai pages cannot save files without the downloads capability
 $('#reel').addEventListener('click',async()=>{if(!story||!window.ArchiveReel){status('The reel export did not load.',true);return}status('Saving story.json and the slide PNGs…');
   try{const m=await ArchiveReel.download(story);status(`Saved ${m.slides.length} slides. Put them in one folder and run reel/story_to_reel.py on it.`)}catch(_){status('Could not export this story.',true)}});
 function credits(){const d=$('#cred'),l=$('#credl');l.innerHTML='';d.hidden=MINE||!CREDITS.length;if(d.hidden)return;
@@ -266,13 +309,14 @@ function autoPlan(o={}){
   const all=IMG.map((_,i)=>i+1),dep=MINE?[...new Set([1,Math.ceil(N/2),N])]:Object.keys(MASK).map(Number),rest=all.filter(n=>!dep.includes(n)),pool=[...rest,...dep];let k=0;const take=c=>{const o=[];for(let i=0;i<c;i++)o.push(pool[(k++)%pool.length]);return o};
   const sat=n=>{const a=TILE[n-1].avg,M=Math.max(...a),m=Math.min(...a);return M?(M-m)/M:0};const pop=[...all].sort((a,b)=>sat(b)-sat(a))[0];
   const place=($('#place').value.trim()||o.word||'The trip').toUpperCase().slice(0,12);const sl=[];
-  if(dep[0])sl.push({layout:'depth',photos:[dep[0]],edit:'warm',word:place,note:'Opening frame with the place name across the top. Warm grade with boosted colour.'});
-  sl.push({layout:'beforeafter',photos:take(1),edit:'teal',note:'The edit is the slide: raw photo wiping into a teal-and-gold grade.'});
-  sl.push({layout:'polaroids',photos:take(3),edit:'warm',word:'MOMENTS',caption:'little things we kept',note:'Three photos as a polaroid spread on paper.'});
-  if(dep[1])sl.push({layout:'depth',photos:[dep[1]],edit:'punchy',word:'WANDER',note:'Mid-story title card on a full-bleed photo, punchy grade.'});
-  sl.push({layout:'grid4',photos:take(4),edit:'faded',word:'DAYS',caption:'one matte grade for every frame',note:'Four photos tied together by one faded grade.'});
-  sl.push({layout:'stack2',photos:take(2),edit:'punchy',word:'GOLDEN',caption:'',note:'Two frames stacked with a title between them.'});
-  if(dep[2])sl.push({layout:'depth',photos:[dep[2]],edit:'warm',word:'AGAIN',note:'Last full-bleed photo before the payoff.'});
+  if(dep[0])sl.push({layout:'depth',photos:[dep[0]],edit:'auto',word:place,note:'Opening frame with the place name across the top.'});
+  const flat=rest.filter(n=>!dep.includes(n)).sort((a,b)=>stats(a).std-stats(b).std)[0]||take(1)[0];
+  sl.push({layout:'beforeafter',photos:[flat],edit:'auto',note:'The edit is the slide: the flattest photo, wiping from the original into the grade that suits it.'});
+  sl.push({layout:'polaroids',photos:take(3),edit:'auto',word:'MOMENTS',caption:'little things we kept',note:'Three photos as a polaroid spread on paper.'});
+  if(dep[1])sl.push({layout:'depth',photos:[dep[1]],edit:'auto',word:'WANDER',note:'Mid-story title card on a full-bleed photo.'});
+  sl.push({layout:'grid4',photos:take(4),edit:'auto',word:'DAYS',caption:'four frames, one grade',note:'Four photos tied together by one shared grade.'});
+  sl.push({layout:'stack2',photos:take(2),edit:'auto',word:'GOLDEN',caption:'',note:'Two frames stacked with a title between them.'});
+  if(dep[2])sl.push({layout:'depth',photos:[dep[2]],edit:'auto',word:'AGAIN',note:'Last full-bleed photo before the payoff.'});
   const many=o.tileCount||N;
   sl.push({layout:'mosaic',photos:[pop],word:`${many} PHOTOS`,caption:'the most colourful one, built from all of them',note:`The most colourful photo rebuilt from tiles of ${many>N?`all ${many} photos in this moment`:'every photo'}.`});
   sl.push({layout:'end',photos:[],note:'Closing card: a filmstrip of the frames the story used.'});
@@ -283,7 +327,7 @@ async function useImages(out,o={}){
   IMG=out;N=out.length;MASK={};MASKED={};MINE=true;credits();document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed','false'));status('Grading your photos…');await new Promise(z=>setTimeout(z,20));
   tiles();if(o.tiles)TILE=TILE.concat(o.tiles.map(tileOf));
   build(autoPlan(o));status(`${N} photos loaded. This first cut is automatic; press the pink button for Claude's version.`);return true}
-window.AS={useImages,status};
+window.AS={useImages,status,pickEdit,stats,shot:(n,w,h,e)=>shot(n,w,h,e),setAdapt:v=>{ADAPT=!!v},photoCount:()=>N};
 $('#files').addEventListener('change',async e=>{
   const fs=[...e.target.files].slice(0,30);if(!fs.length)return;status(`Reading ${fs.length} photos on this device…`);
   const out=[];for(const f of fs){try{const b=await createImageBitmap(f),s=Math.min(1,2048/Math.max(b.width,b.height)),c=mk(Math.round(b.width*s),Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);out.push(c)}catch(_){}}
@@ -300,10 +344,10 @@ Layouts (photo counts are exact):
 - grid4: 4 photos in a 2x2 grid with a title.
 - stack2: 2 photos stacked with a big title between.
 - mosaic: 1 photo rebuilt from tiles of all ${N} photos. Use at most once.
-Edits: warm, teal, punchy, faded, mono.
+Edits: warm, teal, punchy, faded, mono, golden (warm highlights, deep shadows: sunsets, lamplight), or auto (the page reads each photo's light and colour and picks the grade that suits it; a collage gets one shared grade). Use auto unless you have a reason; when you choose one yourself, say why in the note.
 Use depth at least twice if possible. Each slide: layout, photos, edit, word (one punchy word, max 10 letters), caption (max 6 words), note (one sentence: why these frames and this edit, naming what you see).
 Reply with ONLY JSON: {"title":"2-4 word story title","slides":[{"layout":"","photos":[],"edit":"","word":"","caption":"","note":""}]}`;
-function clean(j){const ok=Object.keys(LIMIT);const slides=(j.slides||[]).filter(s=>ok.includes(s.layout)).map(s=>{let p=(s.photos||[]).map(Number).filter(n=>n>=1&&n<=N);if(s.layout==='depth'&&!MINE&&!MASK[p[0]])s.layout='stack2';const need=LIMIT[s.layout];while(p.length<need)p.push(((p[p.length-1]||0)%N)+1);return {...s,photos:p.slice(0,need),edit:PRESET[s.edit]!==undefined&&s.edit!=='raw'?s.edit:'warm'}}).slice(0,8);
+function clean(j){const ok=Object.keys(LIMIT);const slides=(j.slides||[]).filter(s=>ok.includes(s.layout)).map(s=>{let p=(s.photos||[]).map(Number).filter(n=>n>=1&&n<=N);if(s.layout==='depth'&&!MINE&&!MASK[p[0]])s.layout='stack2';const need=LIMIT[s.layout];while(p.length<need)p.push(((p[p.length-1]||0)%N)+1);return {...s,photos:p.slice(0,need),edit:s.edit==='auto'||(PRESET[s.edit]!==undefined&&s.edit!=='raw')?s.edit:'auto'}}).slice(0,8);
   if(slides.length<3)throw new Error('short');slides.push({layout:'end',photos:[],note:'Closing card: a filmstrip of the frames the story used.'});return {title:String(j.title||'Archive story').slice(0,30),slides}}
 let sample=null;const ask=$('#ask');
 (async()=>{try{sample=await claude.use('sample')}catch(_){}
@@ -333,9 +377,9 @@ ask.addEventListener('click',async()=>{if(busy){busy.abort();return}busy=new Abo
 {"layout":"depth","photos":[4],"edit":"punchy","word":"GOLDEN","caption":"","note":"The ramparts from below against a deep blue sky: the bastion tops bite into the word, and a punchy grade makes the sandstone glow."},
 {"layout":"grid4","photos":[5,7,9,10],"edit":"faded","word":"OLD CITY","caption":"carved stone and market stalls","note":"Four frames from the lanes: a haveli over a street market, a jharokha balcony, textile stalls, a wall of hats. One matte grade ties four kinds of light together."},
 {"layout":"beforeafter","photos":[14],"edit":"teal","word":"","caption":"","note":"Amar Sagar on a flat, hazy morning. A teal-and-gold grade pulls the water away from the sandstone pavilion: the edit is the slide."},
-{"layout":"stack2","photos":[16,18],"edit":"warm","word":"DUSK","caption":"the lakes turn to gold","note":"Later in the day: birds wheeling over a chhatri, then the sun dropping behind Gadisar's pavilion."},
+{"layout":"stack2","photos":[16,17],"edit":"warm","word":"DUSK","caption":"the lakes turn to gold","note":"Later in the day: birds wheeling over a chhatri, then Gadisar's ghats turning gold in the still water."},
 {"layout":"stack2","photos":[22,23],"edit":"punchy","word":"THAR","caption":"out on the dunes","note":"The desert to finish: four friends mid-jump on a dune, then camels against a pink sky."},
-{"layout":"mosaic","photos":[8],"edit":"","word":"24 PHOTOS","caption":"one crowd of saris, built from the whole trip","note":"The payoff: the most colourful frame, the saris, rebuilt from tiles of every photo in the archive."},
+{"layout":"mosaic","photos":[18],"edit":"","word":"24 PHOTOS","caption":"one Gadisar sunset, built from the whole trip","note":"The payoff: the sun going down behind Gadisar's pavilion, one bold shape on an orange sky, so it still reads when rebuilt from tiles of every photo in the archive."},
 {"layout":"end","photos":[],"note":"Closing card: a filmstrip of the frames the story used."}
 ]}
 </script>

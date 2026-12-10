@@ -111,6 +111,7 @@ Show:
 1. Add **Download slide** and **Download all slides (PNG)** buttons (plain `<a download>` works on Pages).
 2. Add a story title editor and a way to edit any slide's word or caption by tapping the notes panel.
 3. Shuffle the edit presets per story, so two runs don't look identical. Add one more preset: "golden" (warm highlights, deep shadows).
+   *Status (10 Dec 2026): "golden" added. Shuffling was replaced by something better: edits matched to each photo (below).*
 4. Optional: add an `og:image` thumbnail.
 
 ### CHECKPOINT 3
@@ -175,6 +176,12 @@ Show:
 - A story built from a moment.
 
 ---
+
+## Edits matched to each photo (done 10 Dec 2026)
+
+Each photo is read on the device (brightness, contrast, saturation, how much is water/sky, warm stone, skin, sunset reds) and gets the grade that suits it, with the reason shown in the notes panel ("Why teal: water or sky fills 45% of the frame…"). A collage gets one shared grade, the one most of its photos call for. Grades also adapt their strength to the photo: less colour boost on photos that are already vivid, less contrast on contrasty ones, dark or bright frames pulled halfway to a normal exposure. The automatic cut and the scan's stories use `edit:"auto"`; Claude can choose `auto` or name an edit itself.
+
+Checked with the LAION aesthetic score (a weak judge of grading, used as a guard): the matched edit beats the average preset on 19/24 Jaisalmer photos and 22/24 Kodak photos, and lifts the Kodak set from 5.49 to 5.92 on average (Jaisalmer: 5.89 → 5.93). Over-saturated ("neon") pixels fell from 6.8% to 2.9% on the Jaisalmer set.
 
 ## Phase 5 (later, pick one)
 
