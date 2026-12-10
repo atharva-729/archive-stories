@@ -35,6 +35,12 @@ def get(url, tries=6):
             ra = e.headers.get("Retry-After"); time.sleep(float(ra) if ra and ra.isdigit() else 5 * 2 ** k)
 
 
+def year_of(date, title):
+    """The year a photo was taken, from its EXIF date, else from its title; None if neither says."""
+    m = re.search(r"(19|20)\d\d", date) or re.search(r"(19|20)\d\d", title)
+    return int(m.group(0)) if m else None
+
+
 def main():
     picks, out = json.load(open(sys.argv[1], encoding="utf-8")), sys.argv[2]
     os.makedirs(out, exist_ok=True)
@@ -61,7 +67,8 @@ def main():
         im.save(os.path.join(out, name), "JPEG", quality=86, optimize=True, progressive=True)
         credits.append({"file": name, "title": title, "author": re.sub(r"<[^>]+>", "", em.get("Artist", {}).get("value", "")).strip() or "unknown",
                         "licence": lic, "licence_url": em.get("LicenseUrl", {}).get("value", ""), "source": ii["descriptionurl"],
-                        "date": em.get("DateTimeOriginal", {}).get("value", "")[:10], "size": list(im.size)})
+                        "date": em.get("DateTimeOriginal", {}).get("value", "")[:10], "size": list(im.size),
+                        "year": year_of(re.sub(r"<[^>]+>", "", em.get("DateTimeOriginal", {}).get("value", "")), title)})
         print(f"{name} {im.size} {lic:12} {title[5:60]}")
     json.dump(credits, open(os.path.join(out, "credits.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 

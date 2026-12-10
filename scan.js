@@ -261,14 +261,14 @@ function open(k) {
 }
 async function story(m) {
   AS.status(`Opening ${m.picks.length} photos at full size…`);
-  const imgs = [];
+  const imgs = [], meta = [];
   for (const p of m.picks) { try { const b = await createImageBitmap(FILES[p.i]), s = Math.min(1, 2048 / Math.max(b.width, b.height)), c = document.createElement('canvas');
-    c.width = Math.round(b.width * s); c.height = Math.round(b.height * s); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close(); imgs.push(c) } catch (_) {} }
+    c.width = Math.round(b.width * s); c.height = Math.round(b.height * s); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close(); imgs.push(c); meta.push({ year: p.src !== 'file' ? new Date(p.t).getFullYear() : null }) } catch (_) {} }
   // the mosaic is built from every photo in the moment, using the small previews already in memory
   const tiles = [];
   for (const p of m.items) if (p.thumb) { try { tiles.push(await createImageBitmap(p.thumb)) } catch (_) {} }
   const word = m.word || (m.kind === 'trip' ? 'AWAY' : m.kind === 'everyday' ? 'LATELY' : 'THAT DAY');
-  AS.useImages(imgs, { title: `${m.title}, ${fmtD(m.start, { month: 'short', year: 'numeric' })}`, word, tiles, tileCount: m.items.length });
+  AS.useImages(imgs, { meta, title: `${m.title}, ${fmtD(m.start, { month: 'short', year: 'numeric' })}`, word, tiles, tileCount: m.items.length });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
