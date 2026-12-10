@@ -1,0 +1,55 @@
+# Handoff: where Archive Stories stands (10 Dec 2026)
+
+For the next Claude Code session, and for Atharva. Read this with `CLAUDE.md` (rules, file map, how to check a change) and `README.md` (the phased plan). Everything below is the state of the `main` branch at the time of writing.
+
+## The idea in one paragraph
+
+A photo archive goes in; an edited, Instagram-style story comes out. Claude acts as the art director (which frames, which edit, which words, what order); plain browser code does the editing (colour grades, collages, mosaics, titles). **Real photos only, nothing generated.** Photos stay on the device; the only thing that ever leaves it is one small contact sheet sent to Claude, and only when the user presses the button. The direction it's heading: point it at a big archive (a camera roll, or a media or sports library) and get stories that are worth posting, for an occasion ("on this day", an anniversary, a trip) or just because.
+
+## What's live
+
+- **GitHub Pages:** https://atharva-729.github.io/archive-stories/ (built from `main`, repo root). Works on a phone. The pink "Let Claude direct" button does nothing here (see below); everything else works.
+- **A copy on claude.ai** (owner-only, shared by invite) where the pink button works with the viewer's own Claude login. It's updated from Atharva's laptop only; a phone session can't update it. Don't worry about keeping it in step.
+
+## What's built (all done and checked)
+
+| Part | What it does |
+|---|---|
+| Story player | 9:16 slides drawn at 1080×1920, progress bars, tap left/right, hold to pause, auto-advance; an "Originals in this slide" panel beside it; a notes panel saying why each slide and edit was chosen. |
+| 17 slide layouts | depth (big title, behind the scene where a sky mask exists), before/after wipe, polaroids, 2×2 grid, stack of two, mosaic, pan (a wide photo panned so nothing is cropped), film strip (keeper circled in red pencil), palette, diagonal split, detail (magnifier, aimable with `spot`), postcard, colour barcode, magazine cover, timeline (years or dates), one big number, end card. |
+| Edits | warm, teal, punchy, faded, mono, golden; `auto` reads each photo (exposure, contrast, saturation, water/sky, warm stone, skin, sunset reds) and picks the edit that suits it, with the reason shown. Grades adapt their strength (no neon on already-vivid photos; night stays night). |
+| Crops | Aimed at each photo's subject, not the centre: hand-set focus points for the samples, otherwise where detail and colour concentrate. Wide photos are shown whole on a blurred backdrop where a crop would lose too much. |
+| Automatic cut + Remix | A story with no AI at all, different each time, choosing layouts for what the photos suit (widest photo pans, most colourful gets a palette, brightest and darkest share a split). Archives that span time are told in time: cover → then & now → timeline → busiest stretch → detail → one number the archive proves → mosaic. |
+| Scan a folder | Thousands of photos read on the device: EXIF and the small preview phones embed, in workers (~10 s for 3,000 files) → moments (trips, big days, photo dumps) → picks with reasons; skips screenshots, chat forwards, blurry, dark and burst duplicates. Then on-device CLIP (aesthetic score, people, scene tags) re-picks and names moments ("3-day snow trip"). Tested on a synthetic 3,000-file roll: 6/6 planted events found, 0 flawed picks. |
+| Samples | Jaisalmer (24 Wikimedia Commons photos, credited, a trip story), Apollo 11 (20 public-domain NASA photos, dated, an "eight days" story told in order), Kodak (the original 1990s test scans, small and soft). |
+| Reel export | `reel/`: a story to a 1080×1920 MP4 cut to music written in code (needs the separate Beats repo and a computer). The pan slide isn't composited into the reel yet. |
+
+## Decisions and why
+
+- **No generated pixels, ever.** That's the selling point for anyone who can't post AI imagery (news, sports, brands) and the line the project was built around.
+- **AI decides, code edits.** Cheap, fast, predictable, runs on a phone, no GPU.
+- **Titles are overlaid on the user's own photos**, not tucked behind the scene: the automatic sky cut-out missed too often. The behind-the-scene effect is used only where a sky mask was checked by eye.
+- **Samples must tell a story.** A cricket archive was tried and dropped: mostly long-distance match shots where the subject is tiny, so every 9:16 crop lost him, and a list of years isn't a story. Apollo 11 replaced it because the archive itself has an arc.
+- **Story text never states what the photos don't show**: no invented scores, records or quotes; captions come from the photos, their dates and their credits.
+- **One file, plain JS, no build step**, so it runs from GitHub Pages and is easy for anyone to change.
+
+## What Atharva liked and didn't
+
+- Liked: edits that make the colours pop; the originals shown beside each slide; polaroids, mosaics, text-in-the-background looks; the variety once slides stopped being one fixed template; the Jaisalmer sample.
+- Didn't: low-resolution samples (the Kodak set is only 500 px); crops that cut off the subject; anything that feels like a fixed template; stories with no story; slow back-and-forth when he's short on time.
+- How to work with him: casual and direct; plain language, not jargon; short summaries with what to check and what he needs to do; plans in phases with checkpoints; when he says "be fast", ship the smallest good version and say what's left.
+
+## What's left (pick from here)
+
+1. **Edit a slide's words**: tap the notes panel to change a slide's title or caption (the last open item of the polish phase).
+2. **Post a real test story**: export slides (the reel export already writes one PNG per slide) and post to Instagram from a personal account to see how easy the process is. Report the steps and time honestly.
+3. **Let Claude direct on GitHub Pages**: a bring-your-own-API-key option (key kept in `sessionStorage` only, never committed), behind one `askModel()` function; keep `PROMPT()` and `clean()` as they are.
+4. **Reel: composite the pan slide** in `reel/export.js`.
+5. **More archives**: another public, dated archive that tells a story (an anniversary, a season, a career with close-up photos). Check the crops by eye before shipping.
+6. **Later ideas**: music moods (calm / upbeat) for the reel; a proper on-device subject cut-out so titles can sit behind people and landscapes on any photo; learning a brand's grade and type from its past posts; stories that rebuild live as photographers upload during an event.
+
+## Gotchas
+
+- `testroll/` (the 3,000-file synthetic roll) and `models/` (CLIP weights) are not in the repo. Rebuild the roll with `tools/make_test_roll.py`; the model loads from the Hugging Face hub when `models/` is missing.
+- The claude.ai copy only updates from Atharva's laptop; GitHub Pages updates when `main` changes.
+- Don't commit personal photos, and keep work names out of everything (see `CLAUDE.md`). When in doubt, ask.

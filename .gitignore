@@ -10,7 +10,6 @@ personal/
 __pycache__/
 
 # local-only notes (context and the unedited plan; not for the public repo)
-HANDOFF.md
 *.local.md
 reference/
 
