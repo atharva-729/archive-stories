@@ -189,7 +189,7 @@ function pickML(mo) {
   mo.ml = true; return mo;
 }
 async function look() {
-  if (typeof claude !== 'undefined') return;   // on claude.ai the page cannot fetch the model; Claude itself directs there (pink button)
+  if (window.AS_ON_CLAUDE) return;   // on claude.ai the page cannot fetch the model; Claude itself directs there (pink button)
   try { [TEXT, HEAD] = await Promise.all(['ml/clip-text.json', 'ml/aesthetic-head.json'].map(u => fetch(u).then(r => { if (!r.ok) throw 0; return r.json() }))) }
   catch (_) { return }
   for (const m of MOMENTS) m.short = m.items.filter(p => !p.drop).sort((a, b) => b.q - a.q).slice(0, m.kind === 'everyday' ? 24 : 60);
