@@ -63,3 +63,15 @@ Every run writes `cuts.md`. For each cut it shows the beat time, the frame where
 ```
 
 It takes about 5 minutes. The reel adapts CC BY-SA photos, so share it under CC BY-SA 4.0 with the credits on its end card.
+
+### Optional Hindi narration (synthetic voice)
+
+`voice.py` narrates The Last Line in Hindi with Kokoro TTS (open weights, runs on the CPU), using the `hm_psi` voice. The reel's English captions serve as subtitles. Nothing is spoken over the drop, and the last line before the silent beat is timed to end before it. The narrated reel is a separate file, and its end card says the voice is synthetic. Keep it away from anything that claims "no AI".
+
+```
+pip install kokoro soundfile scipy truststore        # its own environment; downloads ~330 MB of weights once
+python reel/voice.py                                # -> reel/out/voice/reel_narrated.mp4 (needs reel/out/tale from jaisalmer_tale.py)
+python reel/voice.py --test                         # four voice samples on the morning scene
+```
+
+If a network blocks Hugging Face's Xet storage, set `HF_HUB_DISABLE_XET=1`.
