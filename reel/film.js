@@ -61,7 +61,7 @@
     await Promise.all([document.fonts.load(SERIF), document.fonts.load(BIG), document.fonts.load('400 28px Inter'), document.fonts.load('italic 400 46px Lora')]).catch(() => {});
     const imgs = {}, src = {}, at = (b, beat = 0) => music.at(b, beat);
     const need = [...plan.shots, plan.end.bg];
-    for (const s of need) if (!imgs[s.p]) imgs[s.p] = await load(plan.photo(s.p));
+    for (const s of need) if (!imgs[s.p]) imgs[s.p] = plan.image ? plan.image(s.p) : await load(plan.photo(s.p));
     for (const s of need) { const k = s.p + '|' + s.grade; if (!src[k]) src[k] = grade(imgs[s.p], plan.grades[s.grade]) }
     const shots = plan.shots.map(s => ({ ...s, a: at(...s.at), src: src[s.p + '|' + s.grade], vig: plan.grades[s.grade].vig || 0 }));
     const endAt = at(plan.end.at); shots.forEach((s, i) => s.b = i + 1 < shots.length ? shots[i + 1].a : endAt);
@@ -71,9 +71,12 @@
     const e = plan.end, eb = src[e.bg.p + '|' + e.bg.grade], card = mk(W, H), cx = card.getContext('2d'), [sx, sy, sw, sh] = cam(eb, ...e.bg.c);
     const small = mk(W / 12, H / 12), sx2 = small.getContext('2d'); sx2.imageSmoothingQuality = 'high'; sx2.drawImage(eb, sx, sy, sw, sh, 0, 0, small.width, small.height);
     cx.imageSmoothingQuality = 'high'; cx.drawImage(small, 0, 0, W, H); cx.fillStyle = 'rgba(0,0,0,0.72)'; cx.fillRect(0, 0, W, H);
-    cx.font = '150px Anton, Impact, sans-serif'; text(cx, wrap(cx, e.title, W * 0.84), cx.font, 150, 720, 'rgb(255,236,200)');
-    cx.font = 'italic 400 46px Lora, Georgia, serif'; text(cx, wrap(cx, e.sub, W * 0.84), cx.font, 46, 880, 'rgb(240,230,215)');
-    cx.font = '400 28px Inter, sans-serif'; const cl = wrap(cx, e.credit, W * 0.86); text(cx, cl, cx.font, 28 * 1.1, 1060 + cl.length * 17, '#d0c8bc', false);
+    let ts = 150; const tf = () => `${ts}px Anton, Impact, sans-serif`; cx.font = tf();
+    while (cx.measureText(e.title).width > W * 0.86 && ts > 100) { ts -= 6; cx.font = tf() }   // one line if it can be
+    const tl = wrap(cx, e.title, W * 0.86), extra = (tl.length - 1) * ts * 1.22;                // else the lines below move down
+    text(cx, tl, cx.font, ts, 720 - extra / 4, 'rgb(255,236,200)');
+    cx.font = 'italic 400 46px Lora, Georgia, serif'; const sl = wrap(cx, e.sub, W * 0.84); text(cx, sl, cx.font, 46, 880 + extra * 0.75 + (sl.length - 1) * 28, 'rgb(240,230,215)');
+    cx.font = '400 28px Inter, sans-serif'; const cl = wrap(cx, e.credit, W * 0.86); text(cx, cl, cx.font, 28 * 1.1, 1060 + extra * 0.75 + (sl.length - 1) * 56 + cl.length * 17, '#d0c8bc', false);
     return { shots, caps, ttl, card, endAt, vig: vignette(), music };
   }
 
@@ -104,10 +107,20 @@
     if (t > music.end - 2.5) { x.fillStyle = `rgba(0,0,0,${Math.min(1, 1 - (music.end - t) / 2.5)})`; x.fillRect(0, 0, W, H) }
   }
 
+  // an audio context made (and resumed) inside a tap: phones only allow sound that starts from one, and the music takes seconds to make
+  let AC0 = null;
+  function unlock() {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    if (!AC0 || AC0.state === 'closed') { try { AC0 = new AC({ sampleRate: 44100 }) } catch (_) { AC0 = new AC() } }
+    if (AC0.state === 'suspended') AC0.resume().catch(() => {});
+    const b = AC0.createBuffer(1, 1, AC0.sampleRate), s = AC0.createBufferSource(); s.buffer = b; s.connect(AC0.destination); s.start();   // iOS: a silent blip
+    return AC0;
+  }
+
   // play the reel on a canvas with its music; record = true also records it. Resolves with {blob, type} or null.
   async function play(canvas, R, { record = false, onTime, signal } = {}) {
-    const x = canvas.getContext('2d'), m = R.music, AC = window.AudioContext || window.webkitAudioContext, ac = new AC({ sampleRate: 44100 });
-    const buf = ac.createBuffer(2, m.L.length, 44100); buf.copyToChannel(m.L, 0); buf.copyToChannel(m.R, 1);
+    const x = canvas.getContext('2d'), m = R.music, ac = unlock();
+    const buf = ac.createBuffer(2, m.L.length, 44100);   // the context resamples if the device runs at another rate buf.copyToChannel(m.L, 0); buf.copyToChannel(m.R, 1);
     const srcN = ac.createBufferSource(); srcN.buffer = buf; srcN.connect(ac.destination);
     let rec = null, parts = [], type = null;
     if (record) {
@@ -131,8 +144,8 @@
     try { srcN.stop() } catch (_) {}
     let out = null;
     if (rec) { await new Promise(ok => { rec.onstop = ok; rec.stop() }); out = { blob: new Blob(parts, { type: type.split(';')[0] }), type: type.split(';')[0] } }
-    ac.close(); return out;
+    return out;
   }
 
-  window.Film = { W, H, prepare, draw, play, grade, cam };
+  window.Film = { W, H, prepare, draw, play, unlock, grade, cam };
 })();

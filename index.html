@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23f9a825'/%3E%3Cstop offset='.5' stop-color='%23ee2a7b'/%3E%3Cstop offset='1' stop-color='%236228d7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='url(%23g)' stroke-width='4'/%3E%3C/svg%3E">
 <meta name="claude:search" content="An Instagram-stories style player that turns a photo archive into an edited story: colour-graded photos, collages, polaroids, a photo mosaic and big titles that sit behind the landscape like a phone lock screen. Claude picks the frames, the edits and the words; everything is drawn in the browser with no generated images.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600&family=Inter:wght@400;500;600;700&family=Lora:ital@1&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a phone story you'd actually post; calm studio around it
    IDEA: the archive becomes an Instagram story, edited by an AI art director
@@ -111,6 +111,14 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .reelbox h2{font:400 24px/1.1 Anton,Impact,sans-serif;letter-spacing:.01em;margin:2px 0 12px}
 .reelbox video{display:block;width:min(100%,300px);aspect-ratio:9/16;background:#000;border-radius:12px;margin:0 0 14px}
 .reelbox p{font-size:14.5px;margin:0 0 10px}.reelbox q{font-style:italic}.reelbox a{color:inherit}.reelbox .cr{font-size:12.5px;color:var(--mute);margin:0}
+.reelbox .rl{color:var(--mute)}.reelrow{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin:4px 0 6px}
+#reelc{width:min(100%,240px);aspect-ratio:9/16;height:auto;background:#000;border-radius:12px}.reelbtns{display:grid;gap:8px;flex:1 1 220px}
+.rs{min-height:1.4em;font-size:13.5px;color:var(--mute);margin:4px 0 0!important}.rs.err{color:#e5484d}.reelbox details{margin-top:12px}.reelbox summary{cursor:pointer;font-weight:600;font-size:14px;margin-bottom:10px}
+.byo{font-size:13px;color:var(--mute);margin:8px 0 0}.byo a{color:inherit}
+.api{margin-top:10px;font-size:13.5px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}.api summary{cursor:pointer;font-weight:600}
+.api label{display:block;margin:10px 0 4px;font-weight:600}.api label i{font-weight:400;font-style:normal;color:var(--mute)}.api label.chk{display:flex;gap:8px;align-items:center;font-weight:400}
+.api input:not([type=checkbox]),.api select{width:100%;font:14px Inter,sans-serif;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.api .row2{display:flex;gap:8px;margin-top:12px}.api p{margin:8px 0 0;color:var(--mute)}.api code{font-size:12.5px}
 .wip{display:inline-block;font:600 12px Inter;letter-spacing:.04em;text-transform:uppercase;color:#b4235f;background:#ee2a7b1f;border:1px solid #ee2a7b55;border-radius:999px;padding:2px 10px}
 @media(max-width:760px){.wrap{--pw:min(100%,calc((100svh - 2 * var(--pad) - 74px) * 9 / 16));grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "player" "make" "ctl" "lede" "side";grid-template-rows:none;row-gap:12px}
   .head{display:contents}.head h1{grid-area:title;font-size:26px;line-height:32px;text-align:center}.head .lede{grid-area:lede;margin:0}.player{position:static}.phone{max-width:none}.grid{grid-template-columns:1fr 1fr}.act{min-height:70px;padding:8px 12px}}
@@ -146,19 +154,41 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
       <button class="act" id="share"><b>Save pictures</b><small id="h-save">Every slide as a picture the size of an Instagram story</small></button>
       <button class="act" id="video"><b>Save video</b><small>The story as one video, without music. Takes as long as the story</small></button>
     </div>
+    <p class="byo" id="byo" hidden>Have a model API key? <a href="#api" id="openapi">Use your own model API</a> to let it direct stories and write reels here.</p>
+    <details class="api" id="api" hidden><summary>Use your own model API</summary>
+      <p>For Anthropic's API, or any service that speaks its Messages API or OpenAI-style <code>/chat/completions</code>. The address and key stay in this browser and are sent only to that address.</p>
+      <label for="api-base">API address</label><input id="api-base" type="url" placeholder="https://api.anthropic.com/v1" autocomplete="off" spellcheck="false">
+      <label for="api-key">Key <i>(leave empty if being signed in to that service is enough)</i></label><input id="api-key" type="password" autocomplete="off" spellcheck="false">
+      <label for="api-model">Model</label><input id="api-model" list="api-models" placeholder="claude-opus-5-5" autocomplete="off" spellcheck="false"><datalist id="api-models"></datalist>
+      <label for="api-fmt">Format</label><select id="api-fmt"><option value="">Decide from the address</option><option value="anthropic">Anthropic Messages</option><option value="openai">OpenAI chat completions</option></select>
+      <label class="chk"><input id="api-keep" type="checkbox"> Remember the key on this device (otherwise it is forgotten when the tab closes)</label>
+      <div class="row2"><button type="button" id="api-save">Save and test</button><button type="button" id="api-forget">Forget</button></div>
+      <p id="api-msg" aria-live="polite"></p>
+    </details>
   </section>
   <div class="side">
     <p class="samples">No photos handy? Try a sample: <span class="samp" role="group" aria-label="Sample archive"><button type="button" data-a="jaisalmer" aria-pressed="true">Jaisalmer</button><button type="button" data-a="apollo" aria-pressed="false">Apollo 11</button><button type="button" data-a="kodak" aria-pressed="false">Kodak film</button></span></p>
     <div id="status" role="status"></div>
     <section id="moments" hidden></section>
-    <section class="reelbox" id="reelbox" hidden aria-labelledby="reel-h">
-      <p class="wip">Work in progress</p>
-      <h2 id="reel-h">A reel with music, from a one-line brief</h2>
-      <video id="reelv" controls playsinline preload="metadata" src="reel/reel.mp4"></video>
-      <p><b>The brief.</b> Claude Code got the Jaisalmer photos and one line: <q>take these pictures, make a story out of them and put music in the background.</q> It chose the frames and their order, made up a story that fits them, wrote the music as code and cut the pictures to the beat. No music library and no generated images: every frame is a real photo and every note was synthesised by code.</p>
-      <p><b>Any photos, any story.</b> The brief doesn't depend on these photos. Give it a wedding, a team offsite, a product launch, a match day or a family album and the story, the music and the cut change with them. The same approach could make a recap, a thank-you reel for guests, or a trailer for an event.</p>
-      <p><b>Where it stands.</b> For now a reel is rendered on a laptop, which takes a few minutes. It isn't part of this page yet. <span id="ideas-claude" hidden>Ideas are welcome: what would you make with it, and what would you want to control? Leave a comment with the Comment button at the top of this page.</span><span id="ideas-gh" hidden>Ideas are welcome: what would you make with it, and what would you want to control? <a href="https://github.com/atharva-729/archive-stories/issues/new" target="_blank" rel="noopener">Open an issue on GitHub.</a></span></p>
-      <p class="cr">Photos: Wikimedia Commons contributors (CC BY and CC BY-SA), named at the end of the reel and under Photo credits below. The reel is shared under CC BY-SA 4.0.</p>
+    <section class="reelbox" id="reelbox" aria-labelledby="reel-h">
+      <h2 id="reel-h">A reel with music</h2>
+      <p class="rl">The photos on the left as a 30 to 65 second reel: a short story, cut to folk music that is written and played right here in your browser. No music library, nothing generated, nothing uploaded.</p>
+      <div class="reelrow">
+        <canvas id="reelc" width="1080" height="1920" hidden></canvas>
+        <div class="reelbtns">
+          <button class="act go" id="reelmake"><b>🎵 Make a reel</b><small>From the photos on the left. Ready in about 10 seconds, then it plays with sound</small></button>
+          <button class="act" id="reelai" hidden><b>✨ Let Claude write the story</b><small>Claude looks at the photos and writes the reel's story</small></button>
+          <button class="act" id="reelplay" hidden><b>▶ Play again</b><small>With sound</small></button>
+          <button class="act" id="reelsave" hidden><b>Save reel</b><small>One video with its music, Instagram size. Records as it plays</small></button>
+        </div>
+      </div>
+      <p id="reelstat" class="rs" aria-live="polite"></p>
+      <details><summary>The first reel, made on a laptop</summary>
+        <video id="reelv" controls playsinline preload="none" src="reel/reel.mp4"></video>
+        <p><b>The brief.</b> Claude Code got the Jaisalmer photos and one line: <q>take these pictures, make a story out of them and put music in the background.</q> It chose the frames and their order, made up a story that fits them, wrote the music as code and cut the pictures to the beat. Rendering it took a laptop about 5 minutes; the reel above is the same idea, made in the browser in seconds.</p>
+        <p><span id="ideas-claude" hidden>Ideas are welcome: what would you make with it, and what would you want to control? Leave a comment with the Comment button at the top of this page.</span><span id="ideas-gh" hidden>Ideas are welcome: what would you make with it, and what would you want to control? <a href="https://github.com/atharva-729/archive-stories/issues/new" target="_blank" rel="noopener">Open an issue on GitHub.</a></span></p>
+        <p class="cr">Photos: Wikimedia Commons contributors (CC BY and CC BY-SA), named at the end of the reel and under Photo credits below. The reel is shared under CC BY-SA 4.0.</p>
+      </details>
     </section>
     <div class="note" aria-live="polite">
       <h2 id="nn">Slide 1</h2>
@@ -169,11 +199,15 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
       <h2 class="og">Originals in this slide</h2>
       <div class="orig" id="orig"></div>
     </div>
-    <p class="how"><b>How it works:</b> the page edits the real photos in your browser: colour grades, collages, polaroids, a photo mosaic and titles. Nothing is generated and nothing is uploaded. Under each slide you can see why it was made that way and the untouched photos it uses. With ✨ Claude directing (on claude.ai), one small contact sheet of the photos goes to Claude under your own account; Claude sends back a plan and the page draws it.</p>
+    <p class="how"><b>How it works:</b> the page edits the real photos in your browser: colour grades, collages, polaroids, a photo mosaic and titles. Nothing is generated and nothing is uploaded. Under each slide you can see why it was made that way and the untouched photos it uses. With ✨ Claude directing (on claude.ai, or here with your own model API), one small contact sheet of the photos goes to the model; it sends back a plan and the page draws it. Reels are made the same way: the music is synthesised in the page.</p>
     <details class="cred" id="cred" hidden><summary>Photo credits</summary><ol id="credl"></ol><p>Slides made from CC BY-SA photos are shared under CC BY-SA too.</p></details>
   </div>
 </div>
 
+<script src="reel/synth.js"></script>
+<script src="reel/folk.js"></script>
+<script src="reel/film.js"></script>
+<script src="reel/plan.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -549,7 +583,7 @@ async function loadArchive(key){const a=ARCH[key];A=key;N=a.n;MINE=false;MASK={}
   IMG=await Promise.all(Array.from({length:N},(_,i)=>load(`${a.dir}p${String(i+1).padStart(2,'0')}.jpg`)));
   await Promise.all(Object.keys(MASKED).map(async n=>{try{MASK[n]=await load(`${a.mask}p${String(n).padStart(2,'0')}.png`)}catch(_){}}));
   CREDITS=[];if(a.credits){try{CREDITS=await (await fetch(a.credits)).json()}catch(_){}}setMeta(CREDITS.map(c=>({year:c.year||null,t:c.date&&/^\d{4}-\d\d-\d\d/.test(c.date)?Date.parse(c.date):null})));FOCUS=a.focus||{};
-  tiles();build(JSON.parse(document.getElementById(a.saved).textContent));credits();
+  tiles();build(JSON.parse(document.getElementById(a.saved).textContent));credits();if(typeof resetReel==='function')resetReel();
   document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===key)))}
 document.querySelectorAll('.samp button').forEach(b=>b.addEventListener('click',async()=>{if(busy)return;status('Loading the sample…');try{await loadArchive(b.dataset.a);status('')}catch(_){status('That sample did not load.',true)}}));
 function tileOf(im){const c=mk(24,24),x=c.getContext('2d',{willReadFrequently:true});coverF(x,im,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let r=0,g=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}const n=d.length/4;return {c,avg:[r/n,g/n,b/n]}}
@@ -610,10 +644,10 @@ let LASTO={};
 async function useImages(out,o={}){LASTO=o;
   if(out.length<4){status('Need at least 4 photos that open here (JPEG, PNG or WebP; on a Windows laptop HEIC photos will not open).',true);return false}
   IMG=out;N=out.length;MASK={};MASKED={};MINE=true;setMeta(o.meta||[]);FOCUS={};credits();document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed','false'));status('Grading your photos…');await new Promise(z=>setTimeout(z,20));
-  tiles();if(o.tiles)TILE=TILE.concat(o.tiles.map(tileOf));
+  tiles();if(o.tiles)TILE=TILE.concat(o.tiles.map(tileOf));if(typeof resetReel==='function')resetReel();
   build(autoPlan(o));status(`${N} photos loaded. This first cut is automatic: press Remix for another`+(!$('#ask').hidden?', or ✨ for Claude’s version.':'.'));return true}
 $('#remix').addEventListener('click',()=>{if(!IMG.length)return;const o=MINE?LASTO:{word:ARCH[A].place,subject:ARCH[A].subject,occasion:ARCH[A].occasion,title:`${ARCH[A].place}, remixed`,coverPhoto:ARCH[A].cover};const st=autoPlan(o);build(st);status(`A new automatic cut (no AI): ${st.slides.map(s=>s.layout).join(' · ')}.`)});
-window.AS={useImages,status,pickEdit,stats,play:st=>build(st),plan:o=>autoPlan(o||{}),shot:(n,w,h,e)=>shot(n,w,h,e),setAdapt:v=>{ADAPT=!!v},photoCount:()=>N};
+window.AS={useImages,status,pickEdit,stats,play:st=>build(st),plan:o=>autoPlan(o||{}),shot:(n,w,h,e)=>shot(n,w,h,e),setAdapt:v=>{ADAPT=!!v},photoCount:()=>N,reel:()=>REEL,reelSpec:()=>reelSpec(),reelPhotos:()=>reelPhotos()};
 /* one button for photos: up to 30 make a story straight away; more go through the scan (scan.js), which finds the moments first */
 async function direct(list){const fs=list.slice(0,30);status(`Reading ${fs.length} photos on this device…`);
   const out=[];for(const f of fs){try{const b=await createImageBitmap(f),s=Math.min(1,2048/Math.max(b.width,b.height)),c=mk(Math.round(b.width*s),Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);out.push(c)}catch(_){}}
@@ -648,22 +682,115 @@ Vary it: use at least 5 different layouts and no layout more than twice; pick la
 Reply with ONLY JSON: {"title":"2-4 word story title","slides":[{"layout":"","photos":[],"edit":"","word":"","caption":"","note":""}]}`;
 function clean(j){const ok=Object.keys(LIMIT);const slides=(j.slides||[]).filter(s=>ok.includes(s.layout)).map(s=>{let p=(s.photos||[]).map(Number).filter(n=>n>=1&&n<=N);if(s.layout==='depth'&&!MINE&&!MASK[p[0]])s.layout='stack2';const need=LIMIT[s.layout];while(p.length<need)p.push(((p[p.length-1]||0)%N)+1);return {...s,photos:p.slice(0,need),edit:s.edit==='auto'||(PRESET[s.edit]!==undefined&&s.edit!=='raw')?s.edit:'auto'}}).slice(0,8);
   if(slides.length<3)throw new Error('short');slides.push({layout:'end',photos:[],note:'Closing card: a filmstrip of the frames the story used.'});return {title:String(j.title||'Archive story').slice(0,30),slides}}
-let sample=null;const ask=$('#ask');
+/* ---- asking a model: Claude on claude.ai (the viewer's own login), or a model API the viewer sets up in this browser ----
+   The API address, model and key are kept in this browser only (the key for the session unless "remember" is ticked) and go
+   only to that address. Nothing about them is in this repository. ?api=<address>&model=<id> in the page address fills them in. */
+let sample=null;const ask=$('#ask'),API_LS='as-model-api',KEY_LS='as-model-key';
+let API=null;try{API=JSON.parse(localStorage.getItem(API_LS)||'null')}catch(_){}
+const apiKey=()=>sessionStorage.getItem(KEY_LS)||localStorage.getItem(KEY_LS)||'';
+{const q=new URLSearchParams(location.search);if(q.get('api')){API={...(API||{}),base:q.get('api'),model:q.get('model')||(API&&API.model)||''};try{localStorage.setItem(API_LS,JSON.stringify(API))}catch(_){}
+  q.delete('api');q.delete('model');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}}
+const apiFmt=a=>a.format||(/anthropic/i.test(a.base)?'anthropic':'openai');
+const who=()=>sample||!API||/claude/i.test(API.model||'')||(!API.model&&apiFmt(API)==='anthropic')?'Claude':'the model';
+const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
+async function sse(res,on){const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true}).replace(/\r/g,'');let i;
+    while((i=buf.indexOf('\n\n'))>=0){const ev=buf.slice(0,i);buf=buf.slice(i+2);for(const ln of ev.split('\n'))if(ln.startsWith('data:')){const d=ln.slice(5).trim();if(d&&d!=='[DONE]'){let j;try{j=JSON.parse(d)}catch(_){continue}on(j)}}}}}
+async function apiFetch(path,init){const base=API.base.replace(/\/+$/,''),key=apiKey().trim(),direct=/(^|\.)api\.anthropic\.com$/.test(new URL(base).hostname),h={...(init.headers||{})};
+  if(direct){h['x-api-key']=key;h['anthropic-dangerous-direct-browser-access']='true'}else if(key)h.authorization='Bearer '+key;
+  return fetch(base+path,{...init,headers:h,credentials:key?'omit':'include'})}
+const httpErr=async r=>{let t='';try{t=await r.text()}catch(_){}return Object.assign(new Error(`${r.status}: ${t.slice(0,300)}`),{code:r.status===429?'rate_limited':r.status===401||r.status===403?'auth':'http',status:r.status,body:t})};
+async function askModel(prompt,{images=[],signal,onText}={}){
+  if(sample){const r=await sample(prompt,{images,modelTier:'default',signal,onText});return r.text||''}
+  if(!API||!API.base)throw Object.assign(new Error('no model'),{code:'no_model'});
+  const imgs=await Promise.all(images.map(b64)),fmt=apiFmt(API);let text='';const add=t=>{if(t){text+=t;if(onText)onText({text})}};
+  if(fmt==='anthropic'){
+    const body={model:API.model||'claude-opus-5-5',max_tokens:32000,stream:true,messages:[{role:'user',content:[...imgs.map(d=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:d}})),{type:'text',text:prompt}]}]};
+    let r;for(const ver of ['2026-10-21','2023-06-01']){r=await apiFetch('/messages',{method:'POST',signal,headers:{'content-type':'application/json','anthropic-version':ver},body:JSON.stringify(body)});
+      if(r.ok)break;const e=await httpErr(r);if(!(r.status===400&&/version/i.test(e.body)))throw e}   // an older service: try the older API version
+    if(!r.ok)throw await httpErr(r);
+    await sse(r,j=>{if(j.type==='content_block_delta'&&j.delta&&j.delta.type==='text_delta')add(j.delta.text);if(j.type==='error')throw Object.assign(new Error(j.error&&j.error.message||'stream error'),{code:j.error&&j.error.type==='overloaded_error'?'rate_limited':'http'})})}
+  else{const body={model:API.model||'gpt-4.1',stream:true,messages:[{role:'user',content:[{type:'text',text:prompt},...imgs.map(d=>({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+d}}))]}]};
+    const r=await apiFetch('/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw await httpErr(r);
+    await sse(r,j=>{const c=j.choices&&j.choices[0];if(c&&c.delta)add(c.delta.content||'')})}
+  return text}
+const jsonOf=t=>JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
+const askErr=e=>e&&e.name==='AbortError'?'Stopped.':e&&e.code==='rate_limited'?`${who()} is busy right now; try again in a minute.`:e&&e.code==='not_granted'?'Claude access was not granted.':
+  e&&e.code==='auth'?'The model API turned the key down (or you are not signed in there). Check it under “Use your own model API”.':e&&e.code==='http'?`The model API said ${e.message.slice(0,140)}`:
+  e instanceof TypeError?'Could not reach the model API (check the address; it must allow this page to call it).':'Could not read that plan. Try again.';
+function showAI(){const on=!!sample||!!(API&&API.base);ask.hidden=!on;$('#toclaude').hidden=ON_CLAUDE||on;$('#byo').hidden=ON_CLAUDE||on;$('#api').hidden=ON_CLAUDE;$('#reelai').hidden=!on;
+  ask.querySelector('b').textContent=`✨ Let ${who()} direct a story`;ask.querySelector('small').textContent=`${who()==='Claude'?'Claude':'The model'} looks at every photo and picks the frames, edits and words`;
+  $('#reelai').querySelector('b').textContent=`✨ Let ${who()} write the story`}
 (async()=>{sample=await cap('sample');
-  if(!sample)return;
-  try{const l=await sample.limits();if(!l||!l.images)return}catch(_){}
-  ask.hidden=false})();
-if(!ON_CLAUDE)$('#toclaude').hidden=false;
-/* the reel: shown only once its video loads (reel/reel.mp4 sits beside the page); ideas go to comments on claude.ai, to GitHub issues elsewhere */
+  if(sample){try{const l=await sample.limits();if(l&&!l.images)sample=null}catch(_){}}
+  showAI()})();
+showAI();
+/* the settings form */
+{const f={base:$('#api-base'),key:$('#api-key'),model:$('#api-model'),fmt:$('#api-fmt'),keep:$('#api-keep')},msg=t=>{$('#api-msg').textContent=t};
+  if(API){f.base.value=API.base||'';f.model.value=API.model||'';f.fmt.value=API.format||''}f.key.value=apiKey();f.keep.checked=!!localStorage.getItem(KEY_LS);
+  $('#openapi').addEventListener('click',e=>{e.preventDefault();$('#api').open=true;f.base.focus()});
+  $('#api-save').addEventListener('click',async()=>{const base=f.base.value.trim();if(!/^https?:\/\//.test(base)){msg('Enter the API address, starting with https://');return}
+    API={base,model:f.model.value.trim(),format:f.fmt.value};localStorage.setItem(API_LS,JSON.stringify(API));
+    sessionStorage.removeItem(KEY_LS);localStorage.removeItem(KEY_LS);const k=f.key.value.trim();if(k)(f.keep.checked?localStorage:sessionStorage).setItem(KEY_LS,k);
+    showAI();msg('Saved. Checking which models it offers…');
+    try{const r=await apiFetch('/models',{headers:apiFmt(API)==='anthropic'?{'anthropic-version':'2023-06-01'}:{}});if(!r.ok)throw await httpErr(r);const j=await r.json(),ids=(j.data||j.models||[]).map(m=>m.id||m.name).filter(Boolean);
+      $('#api-models').innerHTML='';ids.forEach(id=>{const o=document.createElement('option');o.value=id;$('#api-models').append(o)});
+      msg(ids.length?`Connected: ${ids.length} models offered${API.model?'':'. Pick one in the Model box (it lists them)'}. ${API.model&&!ids.includes(API.model)?'The model you typed is not in its list, so check the spelling.':''}`:'Saved. It did not list its models; the ✨ buttons will use the model you typed.')}
+    catch(e){msg(e&&e.code==='auth'?'Saved, but the key was turned down when listing models. The ✨ buttons will still try.':'Saved. Could not list models from it (that is fine if it has no list); the ✨ buttons will try the model you typed.')}});
+  $('#api-forget').addEventListener('click',()=>{API=null;localStorage.removeItem(API_LS);localStorage.removeItem(KEY_LS);sessionStorage.removeItem(KEY_LS);Object.values(f).forEach(i=>{if(i.type==='checkbox')i.checked=false;else i.value=''});showAI();msg('Forgotten on this device.')})}
 $(ON_CLAUDE?'#ideas-claude':'#ideas-gh').hidden=false;
-{const v=$('#reelv');const show=()=>{$('#reelbox').hidden=false};if(v.readyState>=1)show();else{v.addEventListener('loadedmetadata',show,{once:true});v.addEventListener('error',()=>{$('#reelbox').hidden=true},{once:true})}}
 let busy=null;
 ask.addEventListener('click',async()=>{if(busy){busy.abort();return}busy=new AbortController();ask.querySelector('b').textContent='■ Stop';
-  try{status('Claude is looking at the archive…');const blob=await sheet();
-    const r=await sample(PROMPT(),{images:[blob],modelTier:'default',signal:busy.signal,onText:({text})=>status(`Claude is planning slides… ${(text.match(/"layout"/g)||[]).length} so far`)});
-    const t=r.text||'';const st=clean(JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)));status('Developing Claude’s story…');await new Promise(z=>setTimeout(z,30));build(st);status(`New story from Claude: “${st.title}”, ${st.slides.length} slides.`)}
-  catch(e){if(e&&e.name==='AbortError')status('Stopped.');else if(e&&e.code==='rate_limited')status('Claude is busy right now; try again in a minute.',true);else if(e&&e.code==='not_granted')status('Claude access was not granted. The saved story still plays.',true);else status('Could not read that plan. Try again; the saved story still plays.',true)}
-  finally{busy=null;ask.querySelector('b').textContent='✨ Let Claude direct another story'}});
+  try{status(`${who()==='Claude'?'Claude':'The model'} is looking at the archive…`);const blob=await sheet();
+    const t=await askModel(PROMPT(),{images:[blob],signal:busy.signal,onText:({text})=>status(`${who()==='Claude'?'Claude':'The model'} is planning slides… ${(text.match(/"layout"/g)||[]).length} so far`)});
+    const st=clean(jsonOf(t));status('Developing the story…');await new Promise(z=>setTimeout(z,30));build(st);status(`New story from ${who()}: “${st.title}”, ${st.slides.length} slides.`)}
+  catch(e){status(askErr(e)+' The story on the left still plays.',true)}
+  finally{busy=null;ask.querySelector('b').textContent=`✨ Let ${who()} direct another story`}});
+
+/* ---- the reel: the photos as a short story cut to music, made in the browser (reel/synth.js, folk.js, film.js, plan.js) ---- */
+const rstat=(t,e)=>{const s=$('#reelstat');s.textContent=t;s.className='rs'+(e?' err':'')};
+let REEL=null,REELSPEC=null,reeling=null,rbusy=null;const MUSIC={};
+/* where a face probably is: the top part of the skin-coloured pixels (heads sit above hands and arms); null if too little skin */
+const FACE=new WeakMap();
+function faceOf(n){const im=IMG[n-1];if(FACE.has(im))return FACE.get(im);const w=96,h=Math.max(8,Math.round(96*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,pts=[];for(let y=0;y<h;y++)for(let X=0;X<w;X++){const i=(y*w+X)*4,r=d[i],g=d[i+1],b=d[i+2],l=.299*r+.587*g+.114*b,cb=128-.169*r-.331*g+.5*b,cr=128+.5*r-.419*g-.081*b;
+    if(cr>140&&cr<175&&cb>85&&cb<128&&l>60&&l<230)pts.push([X/w,y/h])}
+  let f=null;if(pts.length>w*h*.015){const top=pts.slice(0,Math.max(4,Math.round(pts.length*.4)));f=[top.reduce((a,p)=>a+p[0],0)/top.length,top.reduce((a,p)=>a+p[1],0)/top.length+.03]}
+  FACE.set(im,f);return f}
+const reelPhotos=()=>IMG.map((im,i)=>({w:im.width,h:im.height,focus:centreOf(i+1),face:faceOf(i+1),...stats(i+1)}));
+function reelCredit(){if(MINE)return 'Your own photos, edited on your device. Music synthesised in code.';const names=[...new Set(CREDITS.map(c=>c.author))];
+  return names.length?`Photos: ${A==='apollo'?'NASA (public domain)':`Wikimedia Commons (CC BY / CC BY-SA): ${names.join(', ')}`}. Music synthesised in code.`:'Photos: the Kodak PhotoCD test images. Music synthesised in code.'}
+function reelSpec(){if(REELSPEC&&REELSPEC.imgs===IMG)return REELSPEC.spec;if(!MINE&&A==='jaisalmer')return ReelPlan.JAISALMER;if(!MINE&&A==='apollo')return ReelPlan.APOLLO;
+  return ReelPlan.auto(reelPhotos(),{place:MINE?$('#place').value.trim():''})}
+function resetReel(){REEL=null;REELSPEC=null;$('#reelc').hidden=$('#reelplay').hidden=$('#reelsave').hidden=true;$('#reelmake').querySelector('b').textContent='🎵 Make a reel';rstat('')}
+async function makeReel(){const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit()});plan.image=n=>IMG[n-1];
+  const key=plan.sections.join();if(!MUSIC[key])MUSIC[key]=await Folk.score(plan.sections,{bpm:100,onStep:k=>rstat(`Writing the music: ${k}…`)});
+  rstat('Grading the photos…');await new Promise(z=>setTimeout(z,20));const R=await Film.prepare(plan,MUSIC[key]);
+  REEL={R,imgs:IMG,spec,file:null};$('#reelc').hidden=false;Film.draw($('#reelc').getContext('2d'),R,0.6);$('#reelplay').hidden=$('#reelsave').hidden=false;return REEL}
+async function playReel(){const btn=$('#reelplay'),ctl=new AbortController();reeling=ctl;btn.querySelector('b').textContent='■ Stop';
+  try{await Film.play($('#reelc'),REEL.R,{signal:ctl.signal})}finally{reeling=null;btn.querySelector('b').textContent='▶ Play again'}}
+const reelTitle=()=>REEL?`${REEL.spec.title}${REEL.spec.logline?': '+REEL.spec.logline:''}`:'';
+$('#reelmake').addEventListener('click',async()=>{if(reeling)return;Film.unlock();const btn=$('#reelmake');btn.disabled=true;
+  try{if(!REEL||REEL.imgs!==IMG)await makeReel();rstat(`Playing “${REEL.spec.title}”. Turn the sound on.`);btn.querySelector('b').textContent='🎵 Make it again';await playReel();rstat(`“${REEL.spec.title}”: ${Math.round(REEL.R.music.end)} s. Save reel keeps it as one video.`)}
+  catch(e){console.error(e);rstat('Could not make the reel in this browser.',true)}finally{btn.disabled=false}});
+$('#reelplay').addEventListener('click',async()=>{if(reeling){reeling.abort();return}if(!REEL)return;Film.unlock();await playReel()});
+$('#reelai').addEventListener('click',async()=>{if(rbusy){rbusy.abort();return}Film.unlock();rbusy=new AbortController();const btn=$('#reelai'),lab=btn.querySelector('b').textContent;btn.querySelector('b').textContent='■ Stop';
+  try{rstat(`${who()==='Claude'?'Claude':'The model'} is looking at the photos…`);const blob=await sheet(),place=$('#place').value.trim()||(!MINE?ARCH[A].place:''),ls=IMG.map((_,i)=>labelOf(i+1)).filter(Boolean);
+    const t=await askModel(ReelPlan.prompt(N,{place,labels:new Set(ls).size>=3?`Each label also shows when the photo was taken (${ls[0]} … ${ls[ls.length-1]}).`:''}),{images:[blob],signal:rbusy.signal,onText:({text})=>rstat(`${who()==='Claude'?'Claude':'The model'} is writing the story… ${(text.match(/"kind"/g)||[]).length} sections so far`)});
+    REELSPEC={imgs:IMG,spec:ReelPlan.fromSpec(jsonOf(t),N,{place})};REEL=null;rbusy=null;btn.querySelector('b').textContent=lab;await makeReel();
+    rstat(`“${REEL.spec.title}”${REEL.spec.logline?': '+REEL.spec.logline:''}`);await playReel()}
+  catch(e){rstat(askErr(e),true)}finally{rbusy=null;btn.querySelector('b').textContent=lab}});
+$('#reelsave').addEventListener('click',async()=>{if(!REEL||reeling)return;const btn=$('#reelsave');let file=REEL.file;
+  if(!file){Film.unlock();btn.disabled=true;$('#reelplay').disabled=$('#reelmake').disabled=true;rstat('Recording the reel as it plays. Keep this page open and in front until it finishes.');
+    try{const out=await Film.play($('#reelc'),REEL.R,{record:true,onTime:t=>{btn.querySelector('b').textContent=`Recording… ${Math.max(0,Math.round(t))} / ${Math.round(REEL.R.music.end)} s`}}),mp4=out.type.includes('mp4');
+      file=REEL.file=new File([out.blob],`${slug(REEL.spec.title)}-reel.${mp4?'mp4':'webm'}`,{type:mp4?'video/mp4':'video/webm'})}
+    catch(_){rstat('This browser cannot record video. Try Chrome, Edge or Safari.',true);return}
+    finally{btn.disabled=$('#reelplay').disabled=$('#reelmake').disabled=false;btn.querySelector('b').textContent='Save reel'}}
+  const mb=(file.size/1048576).toFixed(1);
+  if(DL){try{await DL.save({filename:file.name,data:file});rstat(`Saved ${file.name} (${mb} MB).`)}catch(e){const c=e&&e.code;rstat(c==='declined'?'Not saved. Press Save reel again to save the same video.':c==='host_unavailable'?'This app cannot save files: open the page in a browser to save it.':'Could not save the reel here.',c!=='declined')}return}
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({files:[file],title:REEL.spec.title});rstat(`Shared the reel (${mb} MB).`);return}
+    catch(e){if(e.name==='AbortError'){rstat('Not shared. Press Save reel to share the same video.');return}if(e.name==='NotAllowedError'){btn.querySelector('b').textContent='Share reel';rstat('The reel is ready: tap “Share reel”.');return}}}
+  const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);rstat(`Saved ${file.name} (${mb} MB).`)});
 
 (async()=>{
   try{await Promise.all([document.fonts.load('100px Anton'),document.fonts.load('60px Caveat'),document.fonts.load('600 30px Inter')])}catch(_){}

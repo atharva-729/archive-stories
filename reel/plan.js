@@ -1,0 +1,234 @@
+/* ReelPlan: what a reel shows, and when. A plan picks the score's sections (reel/folk.js), puts photos in each with
+   camera moves and grades, and writes the captions that tell its story. Three ways to get one:
+
+     ReelPlan.JAISALMER          a saved story for the Jaisalmer sample (camera moves checked by eye)
+     ReelPlan.auto(photos, o)    no AI: photos go to the sections they suit, a short story template on top
+     ReelPlan.fromSpec(json, …)  a model looked at the photos and wrote the story (prompt: ReelPlan.prompt())
+
+   ReelPlan.build(spec, photos, o) turns any of them into the plan reel/film.js draws.
+   photos: [{w, h, focus: [x, y], face: [x, y] or null, mean, std, sat, warm, red, skin, blue}] for photo 1..N (stats as index.html stats()).
+
+   The music has a fixed arc, and the story is written to it: a tune keeps stopping on an unresolved note (something
+   is missing), the search goes on through the middle sections, a build, ONE beat of silence, then the drop where the
+   tune finally carries on (the payoff), then a quiet ending. Captions may tell a lightly made-up story (a narrator, a
+   feeling, a small quest); the end card says so. They never invent names or quotes for real people. */
+(function () {
+  'use strict';
+  const LEN = window.Folk.LEN;
+
+  const GRADES = {   // con, sat, warm, tint, lift, gamma, shadows, frame vignette (as in reel/jaisalmer_tale.py)
+    morning: { con: 1.06, sat: 1.12, warm: 0.45, lift: 0.03, vig: 0.30 },
+    dawn:    { con: 1.0, sat: 0.92, warm: -0.25, lift: 0.05, shadows: [0, 0.02, 0.05], vig: 0.30 },
+    bazaar:  { con: 1.12, sat: 1.35, warm: 0.15, vig: 0.22 },
+    fort:    { con: 1.12, sat: 1.15, warm: 0.5, vig: 0.30 },
+    sadhu:   { con: 1.08, sat: 1.05, warm: 0.35, vig: 0.40 },
+    sand:    { con: 1.10, sat: 1.12, warm: 0.7, vig: 0.32 },
+    sunset:  { con: 1.15, sat: 1.2, warm: 0.4, vig: 0.38 },
+    joy:     { con: 1.15, sat: 1.3, warm: 0.3, vig: 0.22 },
+    night:   { con: 1.12, sat: 1.0, warm: -0.15, gamma: 1.12, shadows: [0, 0.015, 0.06], vig: 0.40 },
+    soft:    { con: 1.04, sat: 1.05, warm: 0.15, lift: 0.03, vig: 0.30 },
+  };
+
+  // which sections a reel uses, by how many different photos it has (fewer photos, shorter reel)
+  function sectionsFor(n) {
+    if (n >= 18) return ['open', 'walk', 'bazaar', 'fort', 'still', 'sand', 'build', 'drop', 'night'];   // 27 bars, 65 s at 100 BPM
+    if (n >= 12) return ['open', 'walk', 'bazaar', 'fort', 'build', 'drop', 'night'];                    // 22 bars, 53 s
+    if (n >= 8) return ['open', 'walk', 'bazaar', 'build', 'drop', 'night'];                              // 19 bars, 46 s
+    return ['open', 'build', 'drop', 'night'];                                                            // 14 bars, 34 s
+  }
+
+  // what each section is for, how many photos and captions it takes (also what the model is told)
+  const ROLE = {
+    open:   { photos: 1, caps: 2, what: 'the opening: who or what the story is about, and what is missing or wanted. A face or a person works best; its first photo gets a slow push-in, then two close-ups' },
+    walk:   { photos: 2, caps: 1, what: 'setting out: a calm, open, early-feeling frame or two' },
+    bazaar: { photos: 3, caps: 1, what: 'the busiest, most colourful photos: crowds, markets, food, a party' },
+    fort:   { photos: 4, caps: 1, what: 'detail and texture: buildings, close-ups, things that have been there a long time; the tune echoes here' },
+    still:  { photos: 1, caps: 1, what: 'a pause: one quiet frame, a person or a calm place; a bell rings' },
+    sand:   { photos: 3, caps: 2, what: 'going further: wide, empty, open spaces; the city sounds fall away to wind' },
+    build:  { photos: 1, caps: 2, what: 'almost there: ONE photo, shown three times, zooming further in each time; the music builds, then one beat of silence. The best is a sunset, a light, a face turned away. Its second caption is the moment just before the payoff' },
+    drop:   { photos: 5, caps: 0, what: 'the payoff, the drop: the most joyful, energetic photos; the big word is shown here, no captions' },
+    night:  { photos: 2, caps: 2, what: 'the quiet ending: darker or softer frames; the last caption closes the story' },
+  };
+
+  // the saved Jaisalmer reel: the laptop reel's shots, with a story told in the traveller's voice
+  const S = (at, p, c0, c1, grade) => ({ at, p, c0, c1, grade });
+  const JAISALMER = {
+    title: 'The Unfinished Tune', word: 'JAISALMER', place: 'Jaisalmer',
+    sections: ['open', 'walk', 'bazaar', 'fort', 'still', 'sand', 'build', 'drop', 'night'],
+    shots: [
+      S([0, 0], 12, [0.40, 0.52, 1.0], [0.40, 0.48, 1.18], 'morning'), S([2, 0], 12, [0.33, 0.58, 2.3], [0.36, 0.56, 2.5], 'morning'), S([3, 0], 12, [0.35, 0.25, 2.6], [0.35, 0.22, 2.9], 'morning'),
+      S([4, 0], 14, [0.50, 0.45, 1.0], [0.50, 0.42, 1.15], 'dawn'), S([5, 0], 16, [0.36, 0.55, 1.0], [0.40, 0.40, 1.12], 'morning'),
+      S([6, 0], 9, [0.45, 0.50, 1.0], [0.62, 0.50, 1.0], 'bazaar'), S([6, 2], 9, [0.68, 0.32, 2.0], [0.68, 0.38, 2.2], 'bazaar'), S([7, 0], 10, [0.42, 0.50, 1.0], [0.48, 0.50, 1.0], 'bazaar'),
+      S([7, 2], 10, [0.43, 0.75, 2.2], [0.40, 0.75, 2.4], 'bazaar'), S([8, 0], 8, [0.50, 0.50, 1.0], [0.52, 0.45, 1.1], 'bazaar'), S([8, 2], 8, [0.53, 0.33, 2.4], [0.53, 0.31, 2.7], 'bazaar'),
+      S([9, 0], 4, [0.50, 0.75, 1.6], [0.50, 0.35, 1.6], 'fort'), S([10, 0], 3, [0.72, 0.50, 1.0], [0.72, 0.42, 1.12], 'fort'), S([11, 0], 6, [0.50, 0.55, 1.0], [0.50, 0.42, 1.2], 'fort'),
+      S([11, 2], 7, [0.50, 0.50, 1.0], [0.50, 0.42, 1.15], 'fort'), S([12, 0], 13, [0.50, 0.50, 1.0], [0.43, 0.36, 1.65], 'sadhu'),
+      S([14, 0], 19, [0.45, 0.50, 1.0], [0.70, 0.50, 1.0], 'sand'), S([15, 0], 20, [0.60, 0.50, 1.0], [0.62, 0.55, 1.35], 'sand'), S([16, 0], 21, [0.58, 0.42, 1.3], [0.63, 0.36, 1.5], 'sand'),
+      S([17, 0], 23, [0.55, 0.50, 1.0], [0.55, 0.48, 1.08], 'sunset'), S([18, 0], 23, [0.40, 0.40, 1.9], [0.40, 0.38, 2.1], 'sunset'), S([19, 0], 23, [0.53, 0.38, 2.4], [0.53, 0.36, 3.2], 'sunset'),
+      S([20, 0], 22, [0.36, 0.50, 1.0], [0.58, 0.50, 1.0], 'joy'), S([20, 2], 22, [0.44, 0.40, 2.2], [0.44, 0.38, 2.4], 'joy'), S([21, 0], 18, [0.50, 0.50, 1.0], [0.50, 0.45, 1.12], 'sunset'),
+      S([21, 2], 17, [0.35, 0.50, 1.0], [0.42, 0.50, 1.0], 'joy'), S([22, 0], 15, [0.28, 0.50, 1.0], [0.30, 0.42, 1.12], 'joy'), S([22, 2], 2, [0.55, 0.50, 1.0], [0.60, 0.45, 1.1], 'joy'),
+      S([23, 0], 24, [0.45, 0.42, 1.15], [0.50, 0.40, 1.3], 'night'), S([24, 0], 11, [0.50, 0.45, 1.0], [0.50, 0.42, 1.15], 'night'),
+    ],
+    captions: [
+      { from: [0, 0.1], to: [1, 3.6], text: 'On my first morning in Jaisalmer, a man was playing a tune.' },
+      { from: [2, 0.1], to: [3, 3.6], text: 'It stopped halfway. Every time.' },
+      { from: [4, 0.1], to: [5, 3.6], text: 'I couldn’t get it out of my head, so I went looking for the rest.' },
+      { from: [6, 2.0], to: [8, 3.6], text: 'The bazaar hummed something close. Not quite.' },
+      { from: [9, 0.5], to: [11, 3.6], text: 'The fort walls only echoed the half I knew.' },
+      { from: [12, 0.5], to: [13, 3.8], text: 'Someone pointed past the city walls.' },
+      { from: [14, 0.5], to: [15, 3.6], text: 'Past the cenotaphs of Bada Bagh…' },
+      { from: [16, 0.2], to: [16, 3.8], text: '…into the Thar.' },
+      { from: [17, 0.3], to: [18, 2.0], text: 'At the edge of the dunes, someone was playing it.' },
+      { from: [18, 2.2], to: [19, 2.9], text: 'And this time, it didn’t stop.' },
+      { from: [23, 0.3], to: [23, 3.8], text: 'I know how it ends now.' },
+      { from: [24, 0.1], to: [24, 3.8], text: 'Some songs you have to travel for.' },
+    ],
+    end: { bg: { p: 24, grade: 'night', c: [0.5, 0.42, 1.15] } },
+  };
+
+  // the saved Apollo 11 reel: no fiction here (real people, real history); the dates and quote are on the record
+  const APOLLO = {
+    title: 'Eight Days in July', word: 'GIANT LEAP', place: 'Apollo 11',
+    sub: 'Told with real NASA photos and their dates. The music was made in your browser.',
+    sections: [
+      { kind: 'open', photos: [1], captions: ['Three astronauts. One job.', 'Land on the Moon, and come home.'] },
+      { kind: 'walk', photos: [2, 3], captions: ['July 16, 1969. Launch morning.'] },
+      { kind: 'bazaar', photos: [6, 4, 5], captions: ['Crowds came to watch it go.'] },
+      { kind: 'fort', photos: [7, 16, 9], captions: ['Earth shrank behind them. Houston watched.'] },
+      { kind: 'still', photos: [15], captions: ['Two of them climbed into the Eagle.'] },
+      { kind: 'sand', photos: [8, 14], captions: ['It went down on its own…', '…and landed. July 20.'] },
+      { kind: 'build', photos: [10], captions: ['Then the hatch opened.', 'One small step…'] },
+      { kind: 'drop', photos: [11, 12, 13, 18, 19], captions: [] },
+      { kind: 'night', photos: [17, 20], captions: ['July 24: home, in the Pacific.', 'The Moon looks different now.'] },
+    ],
+  };
+
+  // ---------------------------------------------------------------- choosing photos for sections (no AI)
+  const asp = p => p.w / p.h;
+  const SCORE = {   // how well a photo suits each section
+    open: p => 3 * p.skin + p.std / 90 + 0.2 * p.sat,
+    build: p => 2 * (p.warm + p.red) + (p.mean < 150 ? 0.3 : 0) + 0.5 * p.sat,
+    drop: p => 2 * p.sat + p.skin + p.mean / 255,
+    night: p => 2 * (1 - p.mean / 255),
+    bazaar: p => 2.5 * p.sat + 0.5 * p.skin,
+    fort: p => p.std / 60 + p.warm - p.skin,
+    sand: p => Math.min(2, asp(p)) - p.std / 80 + 0.5 * p.warm,
+    walk: p => p.mean / 255 + p.blue,
+    still: p => p.skin + (1 - p.sat),
+  };
+  function assign(photos, sections) {
+    const all = photos.map((_, i) => i + 1), used = new Set(), out = {};
+    const pick = (kind, k) => {
+      const ranked = [...all].sort((a, b) => SCORE[kind](photos[b - 1]) - SCORE[kind](photos[a - 1]));
+      const got = ranked.filter(n => !used.has(n)).slice(0, k);
+      for (const n of ranked) if (got.length < k && !got.includes(n)) got.push(n);   // too few photos: reuse the best fits
+      got.forEach(n => used.add(n)); return got;
+    };
+    // the photos that carry the story are chosen first, then the rest
+    const order = ['open', 'build', 'night', 'drop', 'bazaar', 'fort', 'sand', 'walk', 'still'].filter(k => sections.includes(k));
+    for (const k of order) out[k] = pick(k, k === 'open' ? 1 : k === 'drop' ? Math.min(5, Math.max(2, photos.length - used.size)) : ROLE[k].photos);
+    return out;
+  }
+
+  // a short story template that fits any photos: a feeling to find, a search, the payoff on the drop
+  const TEMPLATE = {
+    open: [p => p ? `${p}. I’d been meaning to come for years.` : 'Some places you carry around for years before you go.', () => 'It never quite matched the picture in my head.'],
+    walk: [() => 'So I went to find the real one.'],
+    bazaar: [() => 'Loud, bright, everywhere at once. Close.'],
+    fort: [() => 'I looked closer. Still not it.'],
+    still: [() => 'Then I stopped looking.'],
+    sand: [() => 'Further out, it got quiet…', () => '…and quieter.'],
+    build: [() => 'And right at the end of the day…', () => 'there it was.'],
+    night: [() => 'That was the picture in my head.', p => p ? `Thank you, ${p}.` : 'Now it’s here too.'],
+  };
+  function auto(photos, { place = '' } = {}) {
+    const n = photos.length, sections = sectionsFor(n), by = assign(photos, sections), P = place.trim();
+    return {
+      title: P ? `Finding ${P}` : 'The Picture in My Head', word: (P || 'THERE IT IS').toUpperCase().slice(0, 14), place: P,
+      sections: sections.map(k => ({ kind: k, photos: by[k], captions: (TEMPLATE[k] || []).map(f => f(P)) })),
+    };
+  }
+
+  // ---------------------------------------------------------------- the model writes the story
+  function prompt(n, { place = '', labels = '' } = {}) {
+    const sections = sectionsFor(n);
+    return `You are writing and directing a short Instagram reel made from a photo archive. Attached is ONE contact sheet: ${n} photos, numbered in yellow.${place ? ` The owner says they are from: ${place.slice(0, 40)}.` : ''}${labels ? ` ${labels}` : ''}
+
+The reel is cut to music written in code, with a fixed arc: a tune keeps stopping on an unresolved note, as if something is missing; the search goes on through the middle; the music builds; ONE beat of silence; then the drop, where the tune finally carries on with the whole band (the payoff); then a quiet ending. Write ONE connected story that follows this arc: something wanted or missing at the start, a search, the payoff on the drop, a closing line. Each caption should lead into the next, so the photos feel connected. A little fiction is welcome (a narrator, a feeling, a small quest), but keep it believable for these photos: nothing the photos contradict, no names for people, no words put in the mouths of real people, no made-up facts about real events.
+
+The reel's sections, in this order (all of them, no others):
+${sections.map(k => `- ${k} (${LEN[k]} bars): ${ROLE[k].what}. Photos: ${ROLE[k].photos}. Captions: ${ROLE[k].caps}.`).join('\n')}
+
+Rules: pick the photos that suit each section; use a photo only once if you can. Captions: first person or close third person, at most 10 words each, plain and specific to what is in the photos; no hashtags or emoji. "word" is ONE big word shown on the drop (a place or the story's theme, max 12 letters). "title" is the story's title for the end card (2-5 words).
+Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","sections":[{"kind":"open","photos":[1],"captions":["",""]}]}`;
+  }
+  function fromSpec(j, n, { place = '' } = {}) {
+    const want = sectionsFor(n), got = Array.isArray(j.sections) ? j.sections : [], str = (s, m) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, m);
+    const sections = want.map(k => {
+      const s = got.find(x => x && x.kind === k) || {}, ph = (s.photos || []).map(Number).filter(v => Number.isInteger(v) && v >= 1 && v <= n);
+      return { kind: k, photos: ph, captions: (s.captions || []).map(c => str(c, 90)).filter(Boolean).slice(0, ROLE[k].caps) };
+    });
+    if (sections.filter(s => s.photos.length).length < want.length - 1) throw new Error('the plan left out too many sections');
+    return { title: str(j.title, 40) || 'A Story', word: str(j.word, 14).toUpperCase() || (place || 'THIS').toUpperCase(), place, logline: str(j.logline, 200), sections };
+  }
+
+  // ---------------------------------------------------------------- spec -> shots and captions on the beat
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  function zmax(p) { const ch = p.w / p.h > 9 / 16 ? p.h : p.w * 16 / 9; return clamp(ch / 720, 1.05, 2.8) }   // don't zoom past the photo's resolution
+  function moves(p, kind, k) {   // camera moves: wide (pan or push), close, closer, tilt, slow push-in
+    const [fx, fy] = (kind === 'close' || kind === 'closer') && p.face ? p.face : p.focus || [0.5, 0.5], zm = zmax(p), z = v => Math.min(zm, v), land = asp(p) > 1.2;   // close-ups go to a face if there is one
+    if (kind === 'wide') return land ? (k % 2 ? [[clamp(fx + 0.14, 0, 1), fy, 1], [clamp(fx - 0.14, 0, 1), fy, 1]] : [[clamp(fx - 0.14, 0, 1), fy, 1], [clamp(fx + 0.14, 0, 1), fy, 1]])
+      : [[fx, fy, 1], [fx, fy - 0.03, z(1.15)]];
+    if (kind === 'close') return [[fx, fy, z(2.0)], [fx, fy - 0.02, z(2.2)]];
+    if (kind === 'closer') return [[fx, fy - 0.03, z(2.4)], [fx, fy - 0.05, z(2.9)]];
+    if (kind === 'tilt') { const t = z(1.6); return [[fx, 0.75, t], [fx, 0.35, t]] }
+    return [[0.5, 0.5, 1], [fx, fy, z(1.45)]];   // push
+  }
+  // shots in each section: [bar offset, which of the section's photos, camera move]
+  const SHOTS = {
+    open: [[0, 0, 'wide'], [2, 0, 'close'], [3, 0, 'closer']],
+    walk: [[0, 0, 'wide'], [1, 1, 'wide']],
+    bazaar: [[0, 0, 'wide'], [0.5, 0, 'close'], [1, 1, 'wide'], [1.5, 1, 'close'], [2, 2, 'wide'], [2.5, 2, 'close']],
+    fort: [[0, 0, 'tilt'], [1, 1, 'wide'], [2, 2, 'push'], [2.5, 3, 'wide']],
+    still: [[0, 0, 'push']],
+    sand: [[0.5, 0, 'wide'], [1.5, 1, 'push'], [2.5, 2, 'close']],
+    build: [[0, 0, 'wide'], [1, 0, 'close'], [2, 0, 'closer']],
+    drop: [[0, 0, 'wide'], [0.5, 0, 'close'], [1, 1, 'wide'], [1.5, 2, 'wide'], [2, 3, 'wide'], [2.5, 4, 'wide']],
+    night: [[0, 0, 'push'], [1, 1, 'push']],
+  };
+  const CAPS = {   // caption slots in each section: [from bar, beat], [to bar, beat]
+    open: [[[0, 0.1], [1, 3.6]], [[2, 0.1], [3, 3.6]]], walk: [[[0, 0.1], [1, 3.6]]], bazaar: [[[0, 2.0], [2, 3.6]]], fort: [[[0, 0.5], [2, 3.6]]],
+    still: [[[0, 0.5], [1, 1.8]]], sand: [[[0.5, 0.5], [1.5, 3.6]], [[2.5, 0.2], [2.5, 3.8]]], build: [[[0, 0.3], [1, 2.0]], [[1, 2.2], [2, 2.9]]],
+    night: [[[0, 0.3], [0, 3.8]], [[1, 0.1], [1, 3.8]]],
+  };
+  const GRADE_OF = { open: 'morning', walk: 'soft', bazaar: 'bazaar', fort: 'fort', still: 'sadhu', sand: 'sand', build: 'sunset', drop: 'joy' };
+
+  function build(spec, photos, { credit = '' } = {}) {
+    const lay = window.Folk.layout(spec.sections.map(s => typeof s === 'string' ? s : s.kind)), total = lay.reduce((a, s) => a + s.bars, 0);
+    const kinds = lay.map(s => s.kind), endAt = total - 2, bar = (b, beat) => [Math.floor(b + 1e-9), beat + (b - Math.floor(b + 1e-9)) * 4];
+    let shots, captions;
+    if (spec.shots) { shots = spec.shots; captions = spec.captions }
+    else {
+      shots = []; captions = [];
+      lay.forEach((L, i) => {
+        const s = spec.sections[i], ph = s.photos.length ? s.photos : [1 + (i % photos.length)];
+        for (const [off, j, mv] of SHOTS[L.kind]) {
+          const p = ph[j % ph.length], info = photos[p - 1], [c0, c1] = moves(info, mv, shots.length);
+          const grade = L.kind === 'night' ? (info.mean < 95 ? 'night' : 'dawn') : GRADE_OF[L.kind];
+          shots.push({ at: bar(L.bar + off, 0), p, c0, c1, grade });
+        }
+        (CAPS[L.kind] || []).forEach(([a, b], k) => { const t = s.captions && s.captions[k]; if (t) captions.push({ from: bar(L.bar + a[0], a[1]), to: bar(L.bar + b[0], b[1]), text: t }) });
+      });
+      shots = shots.filter(s => s.at[0] + s.at[1] / 4 < endAt);
+    }
+    const drop = lay.find(s => s.kind === 'drop'), last = shots[shots.length - 1];
+    const used = new Set(shots.map(s => s.p)).size;
+    return {
+      sections: kinds, grades: GRADES, shots, captions,
+      title: drop ? { from: [drop.bar, 0.02], to: [drop.bar + 1, 0], text: spec.word } : null,
+      end: { at: endAt, bg: (spec.end && spec.end.bg) || { p: last.p, grade: last.grade, c: [0.5, 0.45, 1.1] }, title: spec.title.toUpperCase(),
+             sub: spec.sub || `A story told with ${used} real photos. The story is partly made up; the music was made in your browser.`, credit },
+    };
+  }
+
+  window.ReelPlan = { GRADES, JAISALMER, APOLLO, ROLE, sectionsFor, assign, auto, prompt, fromSpec, build };
+})();

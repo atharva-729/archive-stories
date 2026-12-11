@@ -1,4 +1,15 @@
-# Reel export: a story cut to music
+# Reels: a story cut to music
+
+## In the browser (the page's "A reel with music")
+
+`synth.js` (instruments, mixer, limiter: a port of `tale.py`), `folk.js` (the score, in sections), `film.js` (frames and recording) and `plan.js` (what goes where) make a reel in the page: about 6 s for the music and 3 s for the pictures on a laptop, then it plays with sound and **Save reel** records one MP4 with its music (real time). No server, no Python.
+
+- **The arc:** the tune keeps stopping on an unresolved note until the drop. Sections: open (4 bars), walk (2), bazaar (3), fort (3), still (1.5), sand (3.5), build (3, ending in one silent beat), drop (3), night (4), at 100 BPM. Fewer photos use fewer sections (`ReelPlan.sectionsFor`): 18+ photos 65 s, 12+ 53 s, 8+ 46 s, fewer 34 s.
+- **Where the story comes from:** the saved reels for the samples (`ReelPlan.JAISALMER`, a traveller chasing the end of a tune; `ReelPlan.APOLLO`, factual), a model that looked at the contact sheet (`ReelPlan.prompt` / `fromSpec`, the ✨ button), or, with no AI, `ReelPlan.auto`: photos go to the sections they suit by their light and colour, under a short story template.
+- **Checked:** the browser music is within about 1 dB of the Python version section by section; in a saved MP4 the picture and sound are 14 ms apart at the drop and every cut lands on its beat.
+- `browser.html` plays the Jaisalmer reel beside the laptop one, to compare.
+
+## On a laptop: export for the Beats engine
 
 Turns a story from the player into a 1080×1920 MP4 with music written around it, using the Beats engine (`synth.py` and its drop arrangement, unchanged). One file works as an Instagram reel, a story or a feed post, with no library music needed.
 

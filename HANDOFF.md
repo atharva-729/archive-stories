@@ -1,6 +1,6 @@
 # Handoff: where Archive Stories stands (10 Dec 2026)
 
-For the next Claude Code session, and for Atharva. **Latest session: `SESSION-2026-12-10.md`** (Save pictures, Save video, the UI rework, the claude.ai copy). Read this with `CLAUDE.md` (rules, file map, how to check a change) and `README.md` (the phased plan). Everything below is the state of the `main` branch at the time of writing.
+For the next Claude Code session, and for Atharva. **Latest session: `SESSION-2026-12-11.md`** (reels made in the browser, your own model API). Before that: `SESSION-2026-12-10.md` (Save pictures, Save video, the UI rework, the claude.ai copy). Read this with `CLAUDE.md` (rules, file map, how to check a change) and `README.md` (the phased plan). Everything below is the state of the `main` branch at the time of writing.
 
 ## The idea in one paragraph
 
@@ -8,7 +8,7 @@ A photo archive goes in; an edited, Instagram-style story comes out. Claude acts
 
 ## What's live
 
-- **GitHub Pages:** https://atharva-729.github.io/archive-stories/ (built from `main`, repo root). Works on a phone. Everything works except Claude directing; its ✨ button there links to the claude.ai copy.
+- **GitHub Pages:** https://atharva-729.github.io/archive-stories/ (built from `main`, repo root). Works on a phone. The ✨ buttons work there with the viewer's own model API ("Use your own model API"); without one, ✨ links to the claude.ai copy.
 - **A copy on claude.ai:** https://claude.ai/artifact/HkS6zjRrA3824HGcyTZSwu (public). The ✨ button works with the viewer's own Claude login; saves go through the `downloads` capability. Any Claude Code session with the claude-artifacts tools can update it: see `SESSION-2026-12-10.md`.
 
 ## What's built (all done and checked)
@@ -24,7 +24,9 @@ A photo archive goes in; an edited, Instagram-style story comes out. Claude acts
 | Samples | Jaisalmer (24 Wikimedia Commons photos, credited, a trip story), Apollo 11 (20 public-domain NASA photos, dated, an "eight days" story told in order), Kodak (the original 1990s test scans, small and soft). |
 | Save pictures | One button saves every slide as a 1080×1920 JPEG. On a phone it opens the share sheet (Drive, Photos, Instagram); elsewhere it downloads one zip (plus `credits.txt` for the samples). A pan slide is saved as its middle, a before/after as a labelled half-and-half split. Hidden on claude.ai, which can't save files. |
 | Save video | Records the story as it plays (zoom, pan, wipe, cross-fade) with MediaRecorder: MP4 where the browser can, else WebM; no music; takes as long as the story. On claude.ai both saves go through the `downloads` capability (one zip / one video). |
-| Reel export | `reel/`: a story to a 1080×1920 MP4 cut to music written in code (needs the separate Beats repo and a computer). It has no button on the page now: run `reel/capture.mjs`, which uses `window.archiveStory()`. The pan slide isn't composited into the reel yet. |
+| A reel with music | On the page: any archive as a 34–65 s reel cut to Rajasthani folk music synthesised in the browser (`reel/synth.js`, `folk.js`, `film.js`, `plan.js`); about 9 s to make, then it plays; **Save reel** records one MP4 with music. Saved stories for Jaisalmer ("The Unfinished Tune") and Apollo 11 ("Eight Days in July", factual); ✨ has a model write the story for any photos; with no AI, an automatic plan with a short story template. |
+| Your own model API | On GitHub Pages, ✨ (story and reel) works with an Anthropic-Messages or OpenAI-style API the viewer enters; streamed; kept in the browser; `?api=&model=` in a link fills it in. |
+| Laptop reels | `reel/jaisalmer_tale.py` ("The Last Line", `reel/reel.mp4`) and `reel/story_to_reel.py` + `capture.mjs` (Beats engine). |
 
 ## Decisions and why
 
@@ -45,8 +47,8 @@ A photo archive goes in; an edited, Instagram-style story comes out. Claude acts
 
 1. **Edit a slide's words**: tap the notes panel to change a slide's title or caption (the last open item of the polish phase).
 2. **Post a real test story**: export slides (the reel export already writes one PNG per slide) and post to Instagram from a personal account to see how easy the process is. Report the steps and time honestly.
-3. **Let Claude direct on GitHub Pages**: a bring-your-own-API-key option (key kept in `sessionStorage` only, never committed), behind one `askModel()` function; keep `PROMPT()` and `clean()` as they are.
-4. **Reel: composite the pan slide** in `reel/export.js`.
+3. **More music moods for reels**: only the folk arrangement exists, which suits Jaisalmer but not every archive. A calm one and an upbeat one, picked by the plan (or the model).
+4. **Check reels on real phones**: sound after the tap on iPhone, Save reel (MediaRecorder with audio) on Safari and Android Chrome, and how long the music takes to make there.
 5. **More archives**: another public, dated archive that tells a story (an anniversary, a season, a career with close-up photos). Check the crops by eye before shipping.
 6. **Later ideas**: music moods (calm / upbeat) for the reel; a proper on-device subject cut-out so titles can sit behind people and landscapes on any photo; learning a brand's grade and type from its past posts; stories that rebuild live as photographers upload during an event.
 

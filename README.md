@@ -192,6 +192,11 @@ Beyond depth, before/after, polaroids, grid, stack and mosaic, a story can now u
 
 When most photos carry a year and the archive spans three years or more, the automatic cut tells it in time: a cover with the occasion, then & now (earliest against latest), a **years** timeline, the busiest year as a film strip, polaroids or grid, a detail, a **number** slide with the one figure the archive itself proves (the years it covers), and a mosaic payoff. Years come from `credits.json` for the samples and from EXIF dates for a scanned folder. Claude's contact sheet shows each photo's year, and Claude is told the occasion and never to state facts the photos and years don't show. Archives that cover one event are told by day instead ("Jul 16 → Jul 20 → Jul 24"; the number slide counts days). The sample is 20 public-domain Apollo 11 photos from NASA with a hand-directed "eight days" story. Crops aim at each photo's subject (hand-set focus points for the samples, otherwise where the detail and colour concentrate), not the centre. A detail slide can aim its magnifier with `"spot":[x,y]`.
 
+## Reels in the browser and your own model API (done 11 Dec 2026)
+
+- **A reel with music** on the page: any archive becomes a 34 to 65 second reel cut to folk music synthesised in the browser (`reel/synth.js`, `folk.js`, `film.js`, `plan.js`), saved as one MP4 with its music. The samples have saved stories; a model can write one for any photos (✨); with no AI an automatic plan and a short story template are used. Reel stories may be lightly made up and say so on the end card.
+- **Use your own model API:** on GitHub Pages the ✨ buttons work with an API the viewer enters (Anthropic Messages or OpenAI-style chat completions, streamed). The address and key stay in the browser; `?api=<address>&model=<id>` in a privately shared link fills them in. Nothing about any particular service is in the repo.
+
 ## Phase 5 (later, pick one)
 
 - **Mood arrangements:** Claude picks calm, upbeat or epic. Add 2 arrangements to the synth (slow piano/pad, upbeat), so a Jaisalmer sunset story doesn't get an EDM drop.
