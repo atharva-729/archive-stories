@@ -112,7 +112,12 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .reelbox video{display:block;width:min(100%,300px);aspect-ratio:9/16;background:#000;border-radius:12px;margin:0 0 14px}
 .reelbox p{font-size:14.5px;margin:0 0 10px}.reelbox q{font-style:italic}.reelbox a{color:inherit}.reelbox .cr{font-size:12.5px;color:var(--mute);margin:0}
 .reelbox .rl{color:var(--mute)}.reelrow{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin:4px 0 6px}
-#reelc{width:min(100%,240px);aspect-ratio:9/16;height:auto;background:#000;border-radius:12px}.reelbtns{display:grid;gap:8px;flex:1 1 220px}
+#reelc{display:block;width:100%;aspect-ratio:9/16;height:auto;background:#000;border-radius:12px}.stage{position:relative;width:min(100%,240px);flex:none}
+.ov{position:absolute;left:0;right:0;top:0;aspect-ratio:9/16;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;background:rgba(0,0,0,.68);color:#fff;border-radius:12px;text-align:center;font:500 14px/1.4 Inter,sans-serif}.ov p{margin:0}
+.spin{width:34px;height:34px;border:3px solid #ffffff40;border-top-color:#fff;border-radius:50%;animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.pbar{width:80%;height:5px;background:#ffffff33;border-radius:3px;overflow:hidden}.pbar i{display:block;height:100%;width:0;background:#ee2a7b;transition:width .25s}.pbar.play{width:100%;margin-top:6px;background:var(--line)}
+.recb{position:absolute;top:10px;left:10px;background:#e5484d;color:#fff;font:600 12px Inter,sans-serif;padding:4px 10px;border-radius:999px}
+.load.busy{background:rgba(0,0,0,.72);align-content:center;gap:14px;padding:24px;text-align:center;line-height:1.4}.load.busy p{margin:0;max-width:85%}.reelbtns{display:grid;gap:8px;flex:1 1 220px}
 .rs{min-height:1.4em;font-size:13.5px;color:var(--mute);margin:4px 0 0!important}.rs.err{color:#e5484d}.reelbox details{margin-top:12px}.reelbox summary{cursor:pointer;font-weight:600;font-size:14px;margin-bottom:10px}
 .byo{font-size:13px;color:var(--mute);margin:8px 0 0}.byo a{color:inherit}
 .api{margin-top:10px;font-size:13.5px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}.api summary{cursor:pointer;font-weight:600}
@@ -174,7 +179,9 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
       <h2 id="reel-h">A reel with music</h2>
       <p class="rl">The photos on the left as a 30 to 65 second reel: a short story, cut to folk music that is written and played right here in your browser. No music library, nothing generated, nothing uploaded.</p>
       <div class="reelrow">
-        <canvas id="reelc" width="1080" height="1920" hidden></canvas>
+        <div class="stage" id="reelstage" hidden><canvas id="reelc" width="1080" height="1920"></canvas>
+          <div class="ov" id="reelov" hidden><div class="spin"></div><p id="reelovt"></p><div class="pbar"><i id="reelovb"></i></div></div>
+          <div class="recb" id="reelrec" hidden>● Recording <span></span></div><div class="pbar play"><i id="reelpb"></i></div></div>
         <div class="reelbtns">
           <button class="act go" id="reelmake"><b>🎵 Make a reel</b><small>From the photos on the left. Ready in about 10 seconds, then it plays with sound</small></button>
           <button class="act" id="reelai" hidden><b>✨ Let Claude write the story</b><small>Claude looks at the photos and writes the reel's story</small></button>
@@ -231,7 +238,14 @@ function setMeta(list){META=list.map(m=>({year:m.year||null,t:m.t||null}));const
 const SW=720,SH=1280,DUR=5500;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const load=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
-const status=(t,e)=>{const s=$('#status');s.textContent=t;s.className=e?'err':''};
+/* the busy overlay on the story player: shows what is happening while photos are read, graded or planned; status() writes into it too */
+let BUSY=false;
+const paint=()=>new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;setTimeout(r,0)}};requestAnimationFrame(f);setTimeout(f,60)});   // let the page repaint
+function busyOn(t,frac){const l=$('#load');if(!l)return;if(!BUSY){BUSY=true;l.className='load busy';l.innerHTML='<div class="spin"></div><p></p><div class="pbar"><i></i></div>';l.hidden=false;
+    if(matchMedia('(max-width:760px)').matches)$('#phone').scrollIntoView({behavior:'smooth',block:'center'})}
+  l.querySelector('p').textContent=t;l.querySelector('.pbar').hidden=frac==null;if(frac!=null)l.querySelector('.pbar i').style.width=Math.round(frac*100)+'%'}
+function busyOff(){BUSY=false;const l=$('#load');if(l)l.hidden=true}
+const status=(t,e)=>{const s=$('#status');s.textContent=t;s.className=e?'err':'';if(BUSY){if(e)busyOff();else if(t){const p=document.querySelector('#load p');if(p)p.textContent=t}}};
 function coverF(x,img,dx,dy,dw,dh,fx=.5,fy=.5){const r=Math.max(dw/img.width,dh/img.height),sw=dw/r,sh=dh/r;x.drawImage(img,(img.width-sw)*fx,(img.height-sh)*fy,sw,sh,dx,dy,dw,dh)}
 
 /* ---- edits: pure pixel maths, works in every browser ---- */
@@ -585,7 +599,7 @@ async function loadArchive(key){const a=ARCH[key];A=key;N=a.n;MINE=false;MASK={}
   CREDITS=[];if(a.credits){try{CREDITS=await (await fetch(a.credits)).json()}catch(_){}}setMeta(CREDITS.map(c=>({year:c.year||null,t:c.date&&/^\d{4}-\d\d-\d\d/.test(c.date)?Date.parse(c.date):null})));FOCUS=a.focus||{};
   tiles();build(JSON.parse(document.getElementById(a.saved).textContent));credits();if(typeof resetReel==='function')resetReel();
   document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===key)))}
-document.querySelectorAll('.samp button').forEach(b=>b.addEventListener('click',async()=>{if(busy)return;status('Loading the sample…');try{await loadArchive(b.dataset.a);status('')}catch(_){status('That sample did not load.',true)}}));
+document.querySelectorAll('.samp button').forEach(b=>b.addEventListener('click',async()=>{if(busy)return;busyOn('Loading the sample…');await paint();try{await loadArchive(b.dataset.a);status('')}catch(_){status('That sample did not load.',true)}finally{busyOff()}}));
 function tileOf(im){const c=mk(24,24),x=c.getContext('2d',{willReadFrequently:true});coverF(x,im,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let r=0,g=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}const n=d.length/4;return {c,avg:[r/n,g/n,b/n]}}
 function tiles(){TILE=IMG.map(tileOf)}   /* TILE[n-1] is always photo n; extra mosaic tiles go after */
 /* the automatic cut (no AI): an opener, a shuffled mix of slide types chosen for what the photos suit, a payoff, an end card.
@@ -643,18 +657,21 @@ function autoPlan(o={}){
 let LASTO={};
 async function useImages(out,o={}){LASTO=o;
   if(out.length<4){status('Need at least 4 photos that open here (JPEG, PNG or WebP; on a Windows laptop HEIC photos will not open).',true);return false}
-  IMG=out;N=out.length;MASK={};MASKED={};MINE=true;setMeta(o.meta||[]);FOCUS={};credits();document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed','false'));status('Grading your photos…');await new Promise(z=>setTimeout(z,20));
+  IMG=out;N=out.length;MASK={};MASKED={};MINE=true;setMeta(o.meta||[]);FOCUS={};credits();document.querySelectorAll('.samp button').forEach(b=>b.setAttribute('aria-pressed','false'));busyOn('Editing your photos and making the story…',.85);await paint();
   tiles();if(o.tiles)TILE=TILE.concat(o.tiles.map(tileOf));if(typeof resetReel==='function')resetReel();
-  build(autoPlan(o));status(`${N} photos loaded. This first cut is automatic: press Remix for another`+(!$('#ask').hidden?', or ✨ for Claude’s version.':'.'));return true}
+  build(autoPlan(o));busyOff();status(`${N} photos loaded. This first cut is automatic: press Remix for another`+(!$('#ask').hidden?', or ✨ for Claude’s version.':'.')+' Or make a reel with music below.');return true}
 $('#remix').addEventListener('click',()=>{if(!IMG.length)return;const o=MINE?LASTO:{word:ARCH[A].place,subject:ARCH[A].subject,occasion:ARCH[A].occasion,title:`${ARCH[A].place}, remixed`,coverPhoto:ARCH[A].cover};const st=autoPlan(o);build(st);status(`A new automatic cut (no AI): ${st.slides.map(s=>s.layout).join(' · ')}.`)});
-window.AS={useImages,status,pickEdit,stats,play:st=>build(st),plan:o=>autoPlan(o||{}),shot:(n,w,h,e)=>shot(n,w,h,e),setAdapt:v=>{ADAPT=!!v},photoCount:()=>N,reel:()=>REEL,reelSpec:()=>reelSpec(),reelPhotos:()=>reelPhotos()};
+window.AS={busy:(t,f)=>t?busyOn(t,f):busyOff(),paint,useImages,status,pickEdit,stats,play:st=>build(st),plan:o=>autoPlan(o||{}),shot:(n,w,h,e)=>shot(n,w,h,e),setAdapt:v=>{ADAPT=!!v},photoCount:()=>N,reel:()=>REEL,reelSpec:()=>reelSpec(),reelPhotos:()=>reelPhotos()};
 /* one button for photos: up to 30 make a story straight away; more go through the scan (scan.js), which finds the moments first */
-async function direct(list){const fs=list.slice(0,30);status(`Reading ${fs.length} photos on this device…`);
-  const out=[];for(const f of fs){try{const b=await createImageBitmap(f),s=Math.min(1,2048/Math.max(b.width,b.height)),c=mk(Math.round(b.width*s),Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);out.push(c)}catch(_){}}
+async function direct(list){const fs=list.slice(0,30);busyOn(`Reading your photos on this device… 0 of ${fs.length}`,0);await paint();
+  const out=[];for(let i=0;i<fs.length;i++){try{const b=await createImageBitmap(fs[i]),s=Math.min(1,2048/Math.max(b.width,b.height)),c=mk(Math.round(b.width*s),Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);out.push(c)}catch(_){}
+    busyOn(`Reading your photos on this device… ${i+1} of ${fs.length}`,.8*(i+1)/fs.length)}
   return useImages(out)}
-$('#files').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
-  if(fs.length<=30||!window.ASScan){if(fs.length>30)status('Using the first 30 photos.');await direct(fs);return}
-  let n=0;try{n=await ASScan.run(fs)}catch(_){}if(!n){$('#moments').hidden=true;status('These photos carry no dates to sort them by, so the story uses the first 30.');await direct(fs)}});
+$('#files').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;busyOn(`Opening ${fs.length} photos…`);await paint();
+  try{if(fs.length<=30||!window.ASScan){await direct(fs);return}
+    let n=0;try{n=await ASScan.run(fs)}catch(_){}if(!n){$('#moments').hidden=true;status('These photos carry no dates to sort them by, so the story uses the first 30.');await direct(fs);return}
+    busyOff();$('#moments').scrollIntoView({behavior:'smooth',block:'start'})}
+  catch(_){status('Could not open those photos here.',true)}finally{busyOff()}});
 
 /* ---- Claude as art director ---- */
 function sheet(){const cols=6,cw=200,ch=134,c=mk(cols*cw,Math.ceil(IMG.length/cols)*ch),x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);IMG.forEach((im,i)=>{const X=(i%cols)*cw,Y=Math.floor(i/cols)*ch;coverF(x,im,X+2,Y+2,cw-4,ch-4);const lab=labelOf(i+1)?`${i+1} · ${labelOf(i+1)}`:String(i+1);x.font='bold 17px sans-serif';x.fillStyle='#000';x.fillRect(X+2,Y+2,x.measureText(lab).width+10,22);x.fillStyle='#ffd34d';x.fillText(lab,X+6,Y+19)});return new Promise(ok=>c.toBlob(ok,'image/jpeg',.85))}
@@ -741,11 +758,11 @@ showAI();
 $(ON_CLAUDE?'#ideas-claude':'#ideas-gh').hidden=false;
 let busy=null;
 ask.addEventListener('click',async()=>{if(busy){busy.abort();return}busy=new AbortController();ask.querySelector('b').textContent='■ Stop';
-  try{status(`${who()==='Claude'?'Claude':'The model'} is looking at the archive…`);const blob=await sheet();
+  try{busyOn(`${who()==='Claude'?'Claude':'The model'} is looking at the photos… (this takes a minute)`);await paint();const blob=await sheet();
     const t=await askModel(PROMPT(),{images:[blob],signal:busy.signal,onText:({text})=>status(`${who()==='Claude'?'Claude':'The model'} is planning slides… ${(text.match(/"layout"/g)||[]).length} so far`)});
-    const st=clean(jsonOf(t));status('Developing the story…');await new Promise(z=>setTimeout(z,30));build(st);status(`New story from ${who()}: “${st.title}”, ${st.slides.length} slides.`)}
+    const st=clean(jsonOf(t));status('Developing the story…');await paint();build(st);busyOff();status(`New story from ${who()}: “${st.title}”, ${st.slides.length} slides.`)}
   catch(e){status(askErr(e)+' The story on the left still plays.',true)}
-  finally{busy=null;ask.querySelector('b').textContent=`✨ Let ${who()} direct another story`}});
+  finally{busyOff();busy=null;ask.querySelector('b').textContent=`✨ Let ${who()} direct another story`}});
 
 /* ---- the reel: the photos as a short story cut to music, made in the browser (reel/synth.js, folk.js, film.js, plan.js) ---- */
 const rstat=(t,e)=>{const s=$('#reelstat');s.textContent=t;s.className='rs'+(e?' err':'')};
@@ -762,39 +779,45 @@ function reelCredit(){if(MINE)return 'Your own photos, edited on your device. Mu
   return names.length?`Photos: ${A==='apollo'?'NASA (public domain)':`Wikimedia Commons (CC BY / CC BY-SA): ${names.join(', ')}`}. Music synthesised in code.`:'Photos: the Kodak PhotoCD test images. Music synthesised in code.'}
 function reelSpec(){if(REELSPEC&&REELSPEC.imgs===IMG)return REELSPEC.spec;if(!MINE&&A==='jaisalmer')return ReelPlan.JAISALMER;if(!MINE&&A==='apollo')return ReelPlan.APOLLO;
   return ReelPlan.auto(reelPhotos(),{place:MINE?$('#place').value.trim():''})}
-function resetReel(){REEL=null;REELSPEC=null;$('#reelc').hidden=$('#reelplay').hidden=$('#reelsave').hidden=true;$('#reelmake').querySelector('b').textContent='🎵 Make a reel';rstat('')}
-async function makeReel(){const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit()});plan.image=n=>IMG[n-1];
-  const key=plan.sections.join();if(!MUSIC[key])MUSIC[key]=await Folk.score(plan.sections,{bpm:100,onStep:k=>rstat(`Writing the music: ${k}…`)});
-  rstat('Grading the photos…');await new Promise(z=>setTimeout(z,20));const R=await Film.prepare(plan,MUSIC[key]);
-  REEL={R,imgs:IMG,spec,file:null};$('#reelc').hidden=false;Film.draw($('#reelc').getContext('2d'),R,0.6);$('#reelplay').hidden=$('#reelsave').hidden=false;return REEL}
-async function playReel(){const btn=$('#reelplay'),ctl=new AbortController();reeling=ctl;btn.querySelector('b').textContent='■ Stop';
-  try{await Film.play($('#reelc'),REEL.R,{signal:ctl.signal})}finally{reeling=null;btn.querySelector('b').textContent='▶ Play again'}}
+const STEP={tanpura:'the drone',open:'the opening',walk:'setting out',bazaar:'the busy part',fort:'the echoes',still:'a quiet moment',sand:'the wind',build:'the build-up',drop:'the drop',night:'the ending',reverb:'the room sound',master:'the final mix'};
+function rov(t,f){$('#reelstage').hidden=false;$('#reelov').hidden=!t;if(!t)return;$('#reelovt').textContent=t;$('#reelovb').parentNode.hidden=f==null;if(f!=null)$('#reelovb').style.width=Math.round(f*100)+'%'}
+const rprog=t=>{$('#reelpb').style.width=REEL?Math.min(100,Math.max(0,100*t/REEL.R.music.end))+'%':'0'};
+function resetReel(){REEL=null;REELSPEC=null;$('#reelstage').hidden=$('#reelplay').hidden=$('#reelsave').hidden=true;rprog(0);$('#reelmake').querySelector('b').textContent='🎵 Make a reel';rstat('')}
+async function makeReel(){rov('Getting the photos ready…',.02);rstat('Making the reel. It takes about 10 seconds (longer on a phone).');$('#reelstage').scrollIntoView({behavior:'smooth',block:'nearest'});await paint();
+  const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit()});plan.image=n=>IMG[n-1];
+  const key=plan.sections.join();if(!MUSIC[key])MUSIC[key]=await Folk.score(plan.sections,{bpm:100,onStep:(k,i,n)=>rov(`Writing the music: ${STEP[k]||k}…`,.05+.65*i/n)});
+  rov('Editing the photos…',.7);await paint();const R=await Film.prepare(plan,MUSIC[key],{onStep:(i,n)=>rov(`Editing the photos… ${i} of ${n}`,.7+.3*i/n)});
+  REEL={R,imgs:IMG,spec,file:null};rov(null);Film.draw($('#reelc').getContext('2d'),R,0.6);$('#reelplay').hidden=$('#reelsave').hidden=false;return REEL}
+async function playReel(){const btn=$('#reelplay'),ctl=new AbortController();reeling=ctl;btn.querySelector('b').textContent='■ Stop';rprog(0);
+  rstat(`Playing “${REEL.spec.title}” with sound. Can't hear it? Turn the volume up.`);
+  try{await Film.play($('#reelc'),REEL.R,{signal:ctl.signal,onTime:rprog})}finally{reeling=null;btn.querySelector('b').textContent='▶ Play again'}}
 const reelTitle=()=>REEL?`${REEL.spec.title}${REEL.spec.logline?': '+REEL.spec.logline:''}`:'';
 $('#reelmake').addEventListener('click',async()=>{if(reeling)return;Film.unlock();const btn=$('#reelmake');btn.disabled=true;
-  try{if(!REEL||REEL.imgs!==IMG)await makeReel();rstat(`Playing “${REEL.spec.title}”. Turn the sound on.`);btn.querySelector('b').textContent='🎵 Make it again';await playReel();rstat(`“${REEL.spec.title}”: ${Math.round(REEL.R.music.end)} s. Save reel keeps it as one video.`)}
-  catch(e){console.error(e);rstat('Could not make the reel in this browser.',true)}finally{btn.disabled=false}});
+  try{if(!REEL||REEL.imgs!==IMG)await makeReel();btn.querySelector('b').textContent='🎵 Make it again';await playReel();rstat(`“${REEL.spec.title}”: ${Math.round(REEL.R.music.end)} s. Save reel keeps it as one video.`)}
+  catch(e){console.error(e);rov(null);rstat('Could not make the reel in this browser: '+(e&&e.message||e),true)}finally{btn.disabled=false}});
 $('#reelplay').addEventListener('click',async()=>{if(reeling){reeling.abort();return}if(!REEL)return;Film.unlock();await playReel()});
 $('#reelai').addEventListener('click',async()=>{if(rbusy){rbusy.abort();return}Film.unlock();rbusy=new AbortController();const btn=$('#reelai'),lab=btn.querySelector('b').textContent;btn.querySelector('b').textContent='■ Stop';
-  try{rstat(`${who()==='Claude'?'Claude':'The model'} is looking at the photos…`);const blob=await sheet(),place=$('#place').value.trim()||(!MINE?ARCH[A].place:''),ls=IMG.map((_,i)=>labelOf(i+1)).filter(Boolean);
-    const t=await askModel(ReelPlan.prompt(N,{place,labels:new Set(ls).size>=3?`Each label also shows when the photo was taken (${ls[0]} … ${ls[ls.length-1]}).`:''}),{images:[blob],signal:rbusy.signal,onText:({text})=>rstat(`${who()==='Claude'?'Claude':'The model'} is writing the story… ${(text.match(/"kind"/g)||[]).length} sections so far`)});
+  try{rov(`${who()==='Claude'?'Claude':'The model'} is looking at the photos… (this takes a minute)`);rstat('Writing the story for the reel.');await paint();const blob=await sheet(),place=$('#place').value.trim()||(!MINE?ARCH[A].place:''),ls=IMG.map((_,i)=>labelOf(i+1)).filter(Boolean);
+    const t=await askModel(ReelPlan.prompt(N,{place,labels:new Set(ls).size>=3?`Each label also shows when the photo was taken (${ls[0]} … ${ls[ls.length-1]}).`:''}),{images:[blob],signal:rbusy.signal,onText:({text})=>{const k=(text.match(/"kind"/g)||[]).length,n=ReelPlan.sectionsFor(N).length;rov(`${who()==='Claude'?'Claude':'The model'} is writing the story… ${k} of ${n} parts`,.95*k/n)}});
     REELSPEC={imgs:IMG,spec:ReelPlan.fromSpec(jsonOf(t),N,{place})};REEL=null;rbusy=null;btn.querySelector('b').textContent=lab;await makeReel();
-    rstat(`“${REEL.spec.title}”${REEL.spec.logline?': '+REEL.spec.logline:''}`);await playReel()}
-  catch(e){rstat(askErr(e),true)}finally{rbusy=null;btn.querySelector('b').textContent=lab}});
+    await playReel();rstat(`“${REEL.spec.title}”${REEL.spec.logline?': '+REEL.spec.logline:''}`)}
+  catch(e){rov(null);if(!REEL)$('#reelstage').hidden=true;rstat(askErr(e),true)}finally{rbusy=null;btn.querySelector('b').textContent=lab}});
 $('#reelsave').addEventListener('click',async()=>{if(!REEL||reeling)return;const btn=$('#reelsave');let file=REEL.file;
-  if(!file){Film.unlock();btn.disabled=true;$('#reelplay').disabled=$('#reelmake').disabled=true;rstat('Recording the reel as it plays. Keep this page open and in front until it finishes.');
-    try{const out=await Film.play($('#reelc'),REEL.R,{record:true,onTime:t=>{btn.querySelector('b').textContent=`Recording… ${Math.max(0,Math.round(t))} / ${Math.round(REEL.R.music.end)} s`}}),mp4=out.type.includes('mp4');
-      file=REEL.file=new File([out.blob],`${slug(REEL.spec.title)}-reel.${mp4?'mp4':'webm'}`,{type:mp4?'video/mp4':'video/webm'})}
+  if(!file){Film.unlock();btn.disabled=true;$('#reelplay').disabled=$('#reelmake').disabled=true;rov(null);rprog(0);$('#reelrec').hidden=false;$('#reelstage').scrollIntoView({behavior:'smooth',block:'nearest'});
+    rstat('Recording the reel as it plays, with its sound. Keep this page open and in front until it finishes.');const end=Math.round(REEL.R.music.end);
+    try{const out=await Film.play($('#reelc'),REEL.R,{record:true,onTime:t=>{const s=`${Math.max(0,Math.min(end,Math.round(t)))} / ${end} s`;$('#reelrec span').textContent=s;btn.querySelector('b').textContent=`Recording… ${s}`;rprog(t)}}),mp4=out.type.includes('mp4');
+      rov('Saving the video…',null);await paint();file=REEL.file=new File([out.blob],`${slug(REEL.spec.title)}-reel.${mp4?'mp4':'webm'}`,{type:mp4?'video/mp4':'video/webm'})}
     catch(_){rstat('This browser cannot record video. Try Chrome, Edge or Safari.',true);return}
-    finally{btn.disabled=$('#reelplay').disabled=$('#reelmake').disabled=false;btn.querySelector('b').textContent='Save reel'}}
+    finally{$('#reelrec').hidden=true;rov(null);btn.disabled=$('#reelplay').disabled=$('#reelmake').disabled=false;btn.querySelector('b').textContent='Save reel'}}
   const mb=(file.size/1048576).toFixed(1);
   if(DL){try{await DL.save({filename:file.name,data:file});rstat(`Saved ${file.name} (${mb} MB).`)}catch(e){const c=e&&e.code;rstat(c==='declined'?'Not saved. Press Save reel again to save the same video.':c==='host_unavailable'?'This app cannot save files: open the page in a browser to save it.':'Could not save the reel here.',c!=='declined')}return}
   if(navigator.canShare&&navigator.canShare({files:[file]})&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({files:[file],title:REEL.spec.title});rstat(`Shared the reel (${mb} MB).`);return}
     catch(e){if(e.name==='AbortError'){rstat('Not shared. Press Save reel to share the same video.');return}if(e.name==='NotAllowedError'){btn.querySelector('b').textContent='Share reel';rstat('The reel is ready: tap “Share reel”.');return}}}
-  const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);rstat(`Saved ${file.name} (${mb} MB).`)});
+  const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);rstat(`Saved ${file.name} (${mb} MB) to your downloads.`)});
 
 (async()=>{
   try{await Promise.all([document.fonts.load('100px Anton'),document.fonts.load('60px Caveat'),document.fonts.load('600 30px Inter')])}catch(_){}
-  await loadArchive(A);$('#load').remove();raf=requestAnimationFrame(tick);
+  await loadArchive(A);$('#load').hidden=true;raf=requestAnimationFrame(tick);
 })().catch(()=>{$('#load').textContent='The photos did not load. Reload the page.'});
 }
 </script>

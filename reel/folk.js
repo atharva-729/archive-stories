@@ -34,8 +34,8 @@
   async function score(sections, { bpm = 100, sa = 293.66, seed = 7, onStep } = {}) {
     S.reseed(seed);
     const B = 60 / bpm, at = (bar, beat = 0) => (bar * 4 + beat) * B, secs = layout(sections), total = secs.reduce((a, s) => a + s.bars, 0), END = at(total);
-    const mix = new S.Mix(END + 1), hits = []; let gate = null, drop = null;
-    const step = async what => { if (onStep) { onStep(what); await new Promise(r => setTimeout(r, 0)) } };
+    const mix = new S.Mix(END + 1), hits = [], steps = secs.length + 3; let gate = null, drop = null, done = 0;
+    const step = async what => { if (onStep) { onStep(what, done++, steps); await new Promise(r => { let d = false; const f = () => { if (!d) { d = true; setTimeout(r, 0) } }; requestAnimationFrame(f); setTimeout(f, 60) }) } };   // let the page repaint
     const cache = new Map(), memo = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k) };
     const lead = (notes, t0, g, { hang = null, fx = null, s = sa, inst = 'bowed', pan = 0, verb = 0.3, glide = 0.08 } = {}) => {
       const p = S.phrase(notes, B, s, { glide, hang }); let x = inst === 'bowed' ? S.bowed(p) : S.flute(p); if (fx) x = fx(x); mix.add(t0, x, g, pan, verb);
