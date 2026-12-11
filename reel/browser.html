@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A reel made in your browser: Jaisalmer</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&family=Lora:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--pw:min(400px,calc((100svh - 40px)*9/16))}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#0d0d10;color:#eee;font:15px/1.5 Inter,system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px;display:grid;grid-template-columns:var(--pw) var(--pw) 1fr;gap:24px;align-items:start}
+@media (max-width:1000px){main{grid-template-columns:1fr;justify-items:center}.txt{max-width:var(--pw)}}
+.box{width:var(--pw)}.box h2{font-size:13px;font-weight:600;color:#aaa;margin:0 0 8px;text-transform:uppercase;letter-spacing:.06em}
+canvas,video{display:block;width:var(--pw);aspect-ratio:9/16;height:auto;background:#000;border-radius:14px}
+h1{font-size:22px;margin:0 0 6px}p{margin:0 0 12px;color:#ccc}small{color:#999}
+.btns{display:grid;gap:8px;margin:12px 0}
+button{font:600 15px Inter,sans-serif;padding:11px 14px;border-radius:10px;border:0;cursor:pointer;background:#2a2a31;color:#fff;text-align:left}
+button.go{background:#ee2a7b}button:disabled{opacity:.45;cursor:default}button small{display:block;font-weight:400;color:#ddd;opacity:.8}
+#status{min-height:3em;font-size:14px;color:#bbb}
+.bar{height:4px;background:#333;border-radius:2px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;width:0;background:#ee2a7b}
+a{color:#ff7ab0}
+</style>
+</head>
+<body>
+<main>
+  <div class="box">
+    <h2>Made in this browser</h2>
+    <canvas id="cv" width="1080" height="1920"></canvas>
+    <div class="bar"><i id="pg"></i></div>
+    <div class="btns">
+      <button class="go" id="play" disabled><b>▶ Play with sound</b><small>Watch the reel with its music</small></button>
+      <button id="save" disabled><b>Save reel</b><small>Records the reel with its music into one video. Takes as long as the reel (65 s)</small></button>
+      <button id="wav" disabled><b>Save music</b><small>Just the music, as a WAV file</small></button>
+    </div>
+    <div id="status" aria-live="polite">Making the music…</div>
+  </div>
+  <div class="box">
+    <h2>Made on a laptop (Python)</h2>
+    <video src="reel.mp4" controls playsinline preload="metadata"></video>
+    <p><small>“The Last Line”, rendered with <code>reel/jaisalmer_tale.py</code> in about 5 minutes. Same instruments and the same score, with a made-up story.</small></p>
+  </div>
+  <div class="txt">
+    <h1>A reel made in your browser</h1>
+    <p>The music on the left is written as code and played on instruments synthesised right here, in this page: tanpura, a bowed fiddle, an algoza flute, plucked strings, a jaw harp, dholak, khartal, nagara, ankle bells, a temple bell, wind and crickets. No music library, no AI music model, no server.</p>
+    <p>It's a port of the laptop version on the right: the same score, cut into sections (opening, walk, bazaar, fort, stillness, sand, build, one beat of silence, the drop, the ending) so any set of photos can get one later.</p>
+    <p>The words only say what the photos show, from their titles on Wikimedia Commons. Photos are real and credited at the end.</p>
+    <p><small>A test page for Archive Stories. <a href="../">Back to the story app</a>.</small></p>
+  </div>
+</main>
+<script src="synth.js"></script>
+<script src="folk.js"></script>
+<script src="film.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), status = (t, bad) => { $('#status').textContent = t; $('#status').style.color = bad ? '#ff8a8a' : '' };
+const SECTIONS = ['open', 'walk', 'bazaar', 'fort', 'still', 'sand', 'build', 'drop', 'night'];
+const GRADES = {   // con, sat, warm, tint, lift, gamma, shadows, frame vignette (as in jaisalmer_tale.py)
+  morning: { con: 1.06, sat: 1.12, warm: 0.45, lift: 0.03, vig: 0.30 },
+  dawn:    { con: 1.0, sat: 0.92, warm: -0.25, lift: 0.05, shadows: [0, 0.02, 0.05], vig: 0.30 },
+  bazaar:  { con: 1.12, sat: 1.35, warm: 0.15, vig: 0.22 },
+  fort:    { con: 1.12, sat: 1.15, warm: 0.5, vig: 0.30 },
+  sadhu:   { con: 1.08, sat: 1.05, warm: 0.35, vig: 0.40 },
+  sand:    { con: 1.10, sat: 1.12, warm: 0.7, vig: 0.32 },
+  sunset:  { con: 1.15, sat: 1.2, warm: 0.4, vig: 0.38 },
+  joy:     { con: 1.15, sat: 1.3, warm: 0.3, vig: 0.22 },
+  night:   { con: 1.12, sat: 1.0, warm: -0.15, gamma: 1.12, shadows: [0, 0.015, 0.06], vig: 0.40 },
+};
+const S = (at, p, c0, c1, grade) => ({ at, p, c0, c1, grade });
+const SHOTS = [   // the camera moves checked by eye for the laptop reel
+  S([0, 0], 12, [0.40, 0.52, 1.0], [0.40, 0.48, 1.18], 'morning'), S([2, 0], 12, [0.33, 0.58, 2.3], [0.36, 0.56, 2.5], 'morning'), S([3, 0], 12, [0.35, 0.25, 2.6], [0.35, 0.22, 2.9], 'morning'),
+  S([4, 0], 14, [0.50, 0.45, 1.0], [0.50, 0.42, 1.15], 'dawn'), S([5, 0], 16, [0.36, 0.55, 1.0], [0.40, 0.40, 1.12], 'morning'),
+  S([6, 0], 9, [0.45, 0.50, 1.0], [0.62, 0.50, 1.0], 'bazaar'), S([6, 2], 9, [0.68, 0.32, 2.0], [0.68, 0.38, 2.2], 'bazaar'), S([7, 0], 10, [0.42, 0.50, 1.0], [0.48, 0.50, 1.0], 'bazaar'),
+  S([7, 2], 10, [0.43, 0.75, 2.2], [0.40, 0.75, 2.4], 'bazaar'), S([8, 0], 8, [0.50, 0.50, 1.0], [0.52, 0.45, 1.1], 'bazaar'), S([8, 2], 8, [0.53, 0.33, 2.4], [0.53, 0.31, 2.7], 'bazaar'),
+  S([9, 0], 4, [0.50, 0.75, 1.6], [0.50, 0.35, 1.6], 'fort'), S([10, 0], 3, [0.72, 0.50, 1.0], [0.72, 0.42, 1.12], 'fort'), S([11, 0], 6, [0.50, 0.55, 1.0], [0.50, 0.42, 1.2], 'fort'),
+  S([11, 2], 7, [0.50, 0.50, 1.0], [0.50, 0.42, 1.15], 'fort'), S([12, 0], 13, [0.50, 0.50, 1.0], [0.43, 0.36, 1.65], 'sadhu'),
+  S([14, 0], 19, [0.45, 0.50, 1.0], [0.70, 0.50, 1.0], 'sand'), S([15, 0], 20, [0.60, 0.50, 1.0], [0.62, 0.55, 1.35], 'sand'), S([16, 0], 21, [0.58, 0.42, 1.3], [0.63, 0.36, 1.5], 'sand'),
+  S([17, 0], 23, [0.55, 0.50, 1.0], [0.55, 0.48, 1.08], 'sunset'), S([18, 0], 23, [0.40, 0.40, 1.9], [0.40, 0.38, 2.1], 'sunset'), S([19, 0], 23, [0.53, 0.38, 2.4], [0.53, 0.36, 3.2], 'sunset'),
+  S([20, 0], 22, [0.36, 0.50, 1.0], [0.58, 0.50, 1.0], 'joy'), S([20, 2], 22, [0.44, 0.40, 2.2], [0.44, 0.38, 2.4], 'joy'), S([21, 0], 18, [0.50, 0.50, 1.0], [0.50, 0.45, 1.12], 'sunset'),
+  S([21, 2], 17, [0.35, 0.50, 1.0], [0.42, 0.50, 1.0], 'joy'), S([22, 0], 15, [0.28, 0.50, 1.0], [0.30, 0.42, 1.12], 'joy'), S([22, 2], 2, [0.55, 0.50, 1.0], [0.60, 0.45, 1.1], 'joy'),
+  S([23, 0], 24, [0.45, 0.42, 1.15], [0.50, 0.40, 1.3], 'night'), S([24, 0], 11, [0.50, 0.45, 1.0], [0.50, 0.42, 1.15], 'night'),
+];
+const CAPTIONS = [   // only what the photos and their titles show
+  { from: [0, 0.1], to: [1, 3.6], text: 'Jaisalmer.' },
+  { from: [2, 0.1], to: [3, 3.6], text: 'A vielle player.' },
+  { from: [4, 0.1], to: [5, 3.6], text: 'Amar Sagar lake, early morning.' },
+  { from: [6, 2.0], to: [8, 3.6], text: 'Shops, stalls and every colour.' },
+  { from: [9, 0.5], to: [11, 3.6], text: 'The fort and its carved yellow stone.' },
+  { from: [14, 0.5], to: [15, 3.6], text: 'The cenotaphs of Bada Bagh.' },
+  { from: [16, 0.2], to: [16, 3.8], text: 'The Thar Desert.' },
+  { from: [17, 0.3], to: [18, 2.0], text: 'A camel ride in the Thar.' },
+  { from: [23, 0.3], to: [23, 3.8], text: 'Jaisalmer Fort, 6:57 am.' },
+  { from: [24, 0.1], to: [24, 3.8], text: 'Musicians by Gadisar lake.' },
+];
+let music = null, R = null, playing = false;
+
+async function main() {
+  const credits = await (await fetch('../img/jaisalmer/credits.json')).json();
+  const used = [...new Set(SHOTS.map(s => s.p))].sort((a, b) => a - b), names = [];
+  for (const p of used) { const a = credits[p - 1].author; if (!names.includes(a)) names.push(a) }
+  const t0 = performance.now();
+  music = await Folk.score(SECTIONS, { bpm: 100, onStep: k => status(`Making the music: ${k}…`) });
+  const t1 = performance.now();
+  status('Grading the photos…');
+  const plan = {
+    photo: n => `../img/jaisalmer/p${String(n).padStart(2, '0')}.jpg`, grades: GRADES, shots: SHOTS, captions: CAPTIONS,
+    title: { from: [20, 0.02], to: [21, 0], text: 'JAISALMER' },
+    end: { at: 25, bg: { p: 24, grade: 'night', c: [0.5, 0.42, 1.15] }, title: 'JAISALMER', sub: `${used.length} real photos. The music was made in your browser.`,
+           credit: `Photos via Wikimedia Commons (CC BY / CC BY-SA): ${names.join(', ')}. Music synthesised in code.` },
+  };
+  R = await Film.prepare(plan, music);
+  const t2 = performance.now();
+  Film.draw($('#cv').getContext('2d'), R, 0.6);
+  window.RB = { music, R, plan, timing: { music: (t1 - t0) / 1000, pictures: (t2 - t1) / 1000 } };
+  status(`Ready. The music (${music.end.toFixed(0)} s, ${music.bpm} BPM) took ${((t1 - t0) / 1000).toFixed(1)} s to make, the pictures ${((t2 - t1) / 1000).toFixed(1)} s.`);
+  ['#play', '#save', '#wav'].forEach(s => $(s).disabled = false);
+}
+
+function busy(on) { playing = on; ['#play', '#save'].forEach(s => $(s).disabled = on) }
+const progress = t => { $('#pg').style.width = Math.min(100, 100 * t / music.end) + '%' };
+$('#play').onclick = async () => { busy(true); try { await Film.play($('#cv'), R, { onTime: progress }) } catch (e) { status(e.message, true) } busy(false) };
+$('#save').onclick = async () => {
+  busy(true); status('Recording… keep this tab open and in front until it finishes.');
+  try {
+    const out = await Film.play($('#cv'), R, { record: true, onTime: progress }), ext = out.type.includes('mp4') ? 'mp4' : 'webm', name = `jaisalmer-browser-reel.${ext}`;
+    const file = new File([out.blob], name, { type: out.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ files: [file] }) } catch (_) {} }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(out.blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000) }
+    status(`Saved ${name} (${(out.blob.size / 1e6).toFixed(1)} MB).`);
+  } catch (e) { status('Could not record: ' + e.message, true) }
+  busy(false);
+};
+$('#wav').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(Synth.wav(music)); a.download = 'jaisalmer-browser-music.wav'; a.click() };
+main().catch(e => { status('Something went wrong: ' + e.message, true); console.error(e) });
+</script>
+</body>
+</html>
