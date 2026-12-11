@@ -245,6 +245,69 @@
     return { L, R };
   }
 
+  // ---------------------------------------------------------------- band and electronic instruments (for the calm, pop and edm moods)
+  const memo = new Map(), cached = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k) };
+  // a decaying sine without trig per sample: rotate (re, im) by w each sample, multiply the envelope by dk
+  function partial(y, f, amp, tau, p0 = 0, from = 0) {
+    const w = TAU * f / SR, cr = Math.cos(w), ci = Math.sin(w), dk = Math.exp(-1 / (tau * SR)); let re = Math.cos(p0), im = Math.sin(p0), e = amp;
+    for (let i = from; i < y.length; i++) { y[i] += e * im; const nr = re * cr - im * ci; im = re * ci + im * cr; re = nr; e *= dk; if (e < 1e-5) break }
+  }
+  function piano(f, d = 2.6) {               // hammered strings: stretched partials, the high ones die first, two strings a hair apart, a felt thump
+    return cached(`pi${f.toFixed(2)}|${d}`, () => {
+      const n = N(d), y = new Float32Array(n), r = RNG(Math.round(f * 100)), B = 0.00035, base = 1.6 + 2.6 * 220 / f;
+      for (let h = 1; h <= 12 && h * f < 11000; h++) { const fh = f * h * Math.sqrt(1 + B * h * h), a = Math.pow(h, -1.3) * (h === 1 ? 1 : 0.85), tau = base / Math.pow(h, 0.75); partial(y, fh, a, tau, r.uni(0, 6.28)); partial(y, fh * 1.0011, a * 0.8, tau * 0.9, r.uni(0, 6.28)) }
+      const k = Math.floor(0.012 * SR), th = lp(noise(k, r), 2500); for (let i = 0; i < k; i++) y[i] = y[i] * Math.min(1, i / 40) + th[i] * 0.12 * (1 - i / k);
+      const z = Math.floor(0.12 * SR); for (let i = 0; i < z; i++) y[n - z + i] *= 1 - i / z;
+      return mul(lp(y, 8000), 0.45);
+    });
+  }
+  function sawInto(out, f, gain, ph = 0, from = 0, len = out.length) {   // band-limited saw (polyBLEP)
+    const dt = f / SR;
+    for (let i = from; i < Math.min(out.length, from + len); i++) {
+      let v = 2 * ph - 1; if (ph < dt) { const t = ph / dt; v -= t + t - t * t - 1 } else if (ph > 1 - dt) { const t = (ph - 1) / dt; v -= t * t + t + t + 1 }
+      out[i] += v * gain; ph += dt; if (ph >= 1) ph -= 1;
+    }
+  }
+  function pad(freqs, d, { cut = 1600, attack = 1.0, release = 1.2, detune = 0.007 } = {}) {   // a string/synth pad: detuned saws, each ear its own
+    const n = N(d), L = new Float32Array(n), R = new Float32Array(n), r = RNG(Math.round(freqs[0] * 7 + d * 13));
+    for (const f of freqs) { sawInto(L, f * (1 - detune), 0.3, r.u()); sawInto(L, f * (1 + detune * 0.4), 0.25, r.u()); sawInto(R, f * (1 + detune), 0.3, r.u()); sawInto(R, f * (1 - detune * 0.4), 0.25, r.u()) }
+    const e = ar(n, attack, release), k = 1 / Math.sqrt(freqs.length), fl = x => lp(lp(x, cut), cut * 1.2);
+    const l = fl(L), rr = fl(R); for (let i = 0; i < n; i++) { l[i] *= e[i] * k; rr[i] *= e[i] * k }
+    return { L: l, R: rr };
+  }
+  function sawLead({ f, amp }, cut = 3200) {  // a synth lead that glides like the fiddle: two detuned saws, filtered
+    const n = f.length, y = new Float32Array(n); let p1 = 0, p2 = 0.37;
+    for (let i = 0; i < n; i++) {
+      for (const [k, g] of [[1, 0.5], [1.006, 0.4]]) { const dt = f[i] * k / SR; let ph = k === 1 ? p1 : p2, v = 2 * ph - 1; if (ph < dt) { const t = ph / dt; v -= t + t - t * t - 1 } else if (ph > 1 - dt) { const t = (ph - 1) / dt; v -= t * t + t + t + 1 } y[i] += v * g * amp[i]; ph += dt; if (ph >= 1) ph -= 1; if (k === 1) p1 = ph; else p2 = ph }
+    }
+    return lp(lp(y, cut), cut * 1.5);
+  }
+  function synthPluck(f, d = 0.5, cut = 2600) {   // a short plucked synth note: saw through a closing filter
+    return cached(`sp${f.toFixed(2)}|${d}|${cut}`, () => {
+      const n = N(d), y = new Float32Array(n); sawInto(y, f, 0.5); sawInto(y, f * 1.005, 0.35, 0.5);
+      const a = lp(y, cut), b = lp(y, cut / 4), out = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const t = i / SR, k = Math.exp(-t / 0.07); out[i] = (a[i] * k + b[i] * (1 - k)) * Math.exp(-t / (d * 0.45)) * Math.min(1, t / 0.002) }
+      return out;
+    });
+  }
+  function kick(g = 1) { return mul(cached('kick', () => { const n = N(0.5), y = new Float32Array(n); let p = 0; const c = lp(noise(Math.floor(0.004 * SR), RNG(3)), 5000);
+    for (let i = 0; i < n; i++) { const t = i / SR, f = 46 + 120 * Math.exp(-t / 0.04); p += f; y[i] = Math.tanh(1.6 * Math.sin(TAU * p / SR) * Math.exp(-t / 0.3)) + (i < c.length ? c[i] * 0.4 : 0) } return y }), g) }
+  function snare(g = 1, tight = 1) { const n = N(0.3), y = new Float32Array(n), nz = bp(noise(n), 1500, 9000);
+    for (let i = 0; i < n; i++) { const t = i / SR; y[i] = (0.5 * Math.sin(TAU * 185 * t) * Math.exp(-t / 0.08) + nz[i] * 0.9 * Math.exp(-t / (0.15 * tight))) * Math.min(1, t / 0.001) } return mul(y, g) }
+  function clap(g = 1) { return mul(cached('clap', () => { const n = N(0.35), y = new Float32Array(n), nz = bp(noise(n, RNG(9)), 900, 4200);
+    for (let i = 0; i < n; i++) { const t = i / SR; let e = 0; for (const o of [0, 0.009, 0.018, 0.027]) if (t >= o) e = Math.max(e, Math.exp(-(t - o) / (o === 0.027 ? 0.11 : 0.006))); y[i] = nz[i] * e } return mul(y, 1.4) }), g) }
+  function hat(g = 1, open = false) { const n = N(open ? 0.35 : 0.08), y = hp(hp(noise(n), 7000), 6000);
+    for (let i = 0; i < n; i++) y[i] *= Math.exp(-(i / SR) / (open ? 0.18 : 0.03)) * 0.6 * g; return y }
+  function shaker(g = 1) { const n = N(0.09), y = bp(noise(n), 3500, 10000); for (let i = 0; i < n; i++) { const t = i / SR; y[i] *= Math.min(1, t / 0.012) * Math.exp(-t / 0.03) * 0.5 * g } return y }
+  function riser(d, g = 1) {                 // noise and a sweep rising into the drop
+    const n = N(d), y = hp(noise(n), 500); let p = 0;
+    for (let i = 0; i < n; i++) { const u = i / n, f = 200 * Math.pow(10, u); p += f; y[i] = (y[i] * 0.5 + 0.25 * Math.sin(TAU * p / SR)) * u * u * g } return y;
+  }
+  function sub(f, d = 1.2, g = 1) { const n = N(d), y = new Float32Array(n); let p = 0;
+    for (let i = 0; i < n; i++) { const t = i / SR, ff = f * (1 + 0.6 * Math.exp(-t / 0.03)); p += ff; y[i] = Math.tanh(1.3 * Math.sin(TAU * p / SR)) * Math.exp(-t / (d * 0.5)) * Math.min(1, t / 0.003) * Math.min(1, (d - t) / 0.05) } return mul(y, g) }
+  function impact(g = 1) { const n = N(2.5), y = hp(noise(n), 2500), b = sub(42, 2.2);
+    for (let i = 0; i < n; i++) { const t = i / SR; y[i] = y[i] * 0.35 * Math.exp(-t / 0.9) + (i < b.length ? b[i] * 0.9 : 0) } return mul(y, g) }
+
   // ---------------------------------------------------------------- WAV (16-bit stereo) for listening and checks
   function wav({ L, R }) {
     const n = L.length, buf = new ArrayBuffer(44 + n * 4), v = new DataView(buf), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)) };
@@ -254,5 +317,6 @@
     return new Blob([buf], { type: 'audio/wav' });
   }
 
-  window.Synth = { SR, RNG, reseed, get rng() { return rng }, ts, noise, lp, hp, bp, ar, hz, Mix, master, echo, phrase, bowed, flute, dronePipe, pluck, tanpura, tanpuraPluck, morchang, dholak, khartal, nagara, ghungroo, bell, wind, crickets, wav };
+  window.Synth = { SR, RNG, reseed, get rng() { return rng }, ts, noise, lp, hp, bp, ar, hz, mul, Mix, master, echo, phrase, bowed, flute, dronePipe, pluck, tanpura, tanpuraPluck, morchang, dholak, khartal, nagara, ghungroo, bell, wind, crickets,
+    piano, pad, sawLead, synthPluck, kick, snare, clap, hat, shaker, riser, sub, impact, wav };
 })();

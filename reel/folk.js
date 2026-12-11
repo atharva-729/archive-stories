@@ -31,8 +31,13 @@
     let b = 0; return sections.map(k => { if (!(k in LEN)) throw new Error('unknown section ' + k); const s = { kind: k, bar: b, bars: LEN[k] }; b += LEN[k]; return s });
   }
 
-  async function score(sections, { bpm = 100, sa = 293.66, seed = 7, onStep } = {}) {
+  async function score(sections, { bpm = 100, sa = 293.66, seed = 7, onStep, tune = null } = {}) {
     S.reseed(seed);
+    // a tune from Music.tuneOf(): its motif, answer and ending replace the original lines (without one, the original plays)
+    const C = tune && tune.custom ? tune : null; if (C) sa = C.sa;
+    const re3 = (list, lens) => { let t = 0; return list.map(([, m], i) => { const r = [t, m, lens[i]]; t += lens[i]; return r }) };
+    const M1 = C ? C.notes(C.motif) : L1, M2 = C ? C.notes(C.motif2) : L3, RES = C ? C.notes(C.resolve) : FOUND, HM = C ? C.notes(C.home) : HOME, WR = C ? C.notes(C.fast) : WRONG;
+    const TAIL = l => C ? re3(M1.slice(-3), [1, 1, l]) : [[0, ma, 1], [1, Ga, 1], [2, re, l]], FAR = C ? re3(M1.slice(0, 3), [1, 1, 1.5]) : [[0, Pa, 1], [1, dha, 1], [2, Pa, 1.5]];
     const B = 60 / bpm, at = (bar, beat = 0) => (bar * 4 + beat) * B, secs = layout(sections), total = secs.reduce((a, s) => a + s.bars, 0), END = at(total);
     const mix = new S.Mix(END + 1), hits = [], steps = secs.length + 3; let gate = null, drop = null, done = 0;
     const step = async what => { if (onStep) { onStep(what, done++, steps); await new Promise(r => { let d = false; const f = () => { if (!d) { d = true; setTimeout(r, 0) } }; requestAnimationFrame(f); setTimeout(f, 60) }) } };   // let the page repaint
@@ -50,19 +55,19 @@
       const { kind, bar: b0 } = secs[i], next = secs[i + 1];
       await step(kind);
       if (kind === 'open') {
-        lead(L1, at(b0), 0.32, { pan: -0.05 }); lead(L3, at(b0 + 2), 0.32, { hang: 2.2, pan: -0.05 });
+        lead(M1, at(b0), 0.32, { pan: -0.05 }); lead(M2, at(b0 + 2), 0.32, { hang: 2.2, pan: -0.05 });
       } else if (kind === 'walk') {
         khartal(at(b0), at(b0 + 2), B / 2, 0.22); drum(WALK, [b0, b0 + 1], 0.35);
         for (let k = 0; k < 16; k++) mix.add(at(b0, k * 0.5), S.pluck(S.hz(sa / 2, [0, 7, 12, 7][k % 4]), 1.2), 0.18, 0.3, 0.3);
       } else if (kind === 'bazaar') {
         drum(KEHERWA, [b0, b0 + 1, b0 + 2], 0.4); khartal(at(b0), at(b0 + 3), B / 4, 0.24);
         for (let k = 0; k < 24; k++) { mix.add(at(b0, k * 0.5 + 0.5), S.ghungroo(), 0.5, 0.5, 0.15); mix.add(at(b0, k * 0.5), morch(SHAPES[k % 4]), 0.16, -0.4, 0.1) }
-        for (const [s, m, l] of WRONG) { const reps = l > 0.5 ? Math.floor(l / 0.25) : 1; for (let r = 0; r < reps; r++) mix.add(at(b0, s + r * 0.25), S.pluck(S.hz(sa, m), 0.5, 0.996, 0.8), 0.5 * (r ? 0.8 : 1), 0.15, 0.2) }
+        for (const [s, m, l] of WR) { const reps = l > 0.5 ? Math.floor(l / 0.25) : 1; for (let r = 0; r < reps; r++) mix.add(at(b0, s + r * 0.25), S.pluck(S.hz(sa, m), 0.5, 0.996, 0.8), 0.5 * (r ? 0.8 : 1), 0.15, 0.2) }
       } else if (kind === 'fort') {
         for (let k = 0; k < 8; k++) mix.add(at(b0 - 1, 3) + k * B / 8, S.nagara(0.15 + 0.08 * k, 80), 0.45, 0, 0.3);
         mix.add(at(b0), S.nagara(1), 0.55, 0, 0.45); mix.add(at(b0 + 1), S.nagara(0.5), 0.35, 0, 0.45); mix.add(at(b0 + 2), S.nagara(0.4), 0.3, 0, 0.45);
-        lead(L1, at(b0), 0.30, { hang: 1.0, fx: x => S.echo(x, 0.45, 0.5, 5), verb: 0.5 });
-        lead([[0, ma, 1], [1, Ga, 1], [2, re, 2]], at(b0 + 2), 0.18, { hang: 1.5, fx: x => S.echo(x, 0.45, 0.5, 4), verb: 0.6 });
+        lead(M1, at(b0), 0.30, { hang: 1.0, fx: x => S.echo(x, 0.45, 0.5, 5), verb: 0.5 });
+        lead(TAIL(2), at(b0 + 2), 0.18, { hang: 1.5, fx: x => S.echo(x, 0.45, 0.5, 4), verb: 0.6 });
       } else if (kind === 'still') {
         mix.add(at(b0), S.bell(440, 6), 0.55, 0.1, 0.5); mix.add(at(b0 + 1), S.bell(330, 5), 0.35, -0.1, 0.5);
       } else if (kind === 'sand') {
@@ -70,10 +75,10 @@
         for (let j = 0; j < w.length; j++) { const t = j / SR; w[j] *= t < 3 ? t / 3 : t > d - 4 ? 1 - 0.85 * (t - (d - 4)) / 4 : 1 }
         mix.add(at(b0), w, 0.9, 0, 0.05);
         for (const b of [b0 + 0.5, b0 + 1.5, b0 + 2.5]) { mix.add(at(b), S.dholak('lub'), 0.35, 0, 0.2); mix.add(at(b, 0.4), S.dholak('lub'), 0.22, 0, 0.2) }
-        lead([[0, Pa, 1], [1, dha, 1], [2, Pa, 1.5]], at(b0 + 2.5, 0.5), 0.06, { hang: 1.2, inst: 'flute', s: 2 * sa, verb: 1.2, pan: 0.4 });
+        lead(FAR, at(b0 + 2.5, 0.5), 0.06, { hang: 1.2, inst: 'flute', s: 2 * sa, verb: 1.2, pan: 0.4 });
       } else if (kind === 'build') {
-        lead(L1, at(b0), 0.26, { inst: 'flute', s: 2 * sa, pan: 0.1, verb: 0.35 });
-        lead([[0, ma, 1], [1, Ga, 1], [2, re, 1]], at(b0 + 2), 0.28, { inst: 'flute', s: 2 * sa, pan: 0.1, verb: 0.35 });
+        lead(M1, at(b0), 0.26, { inst: 'flute', s: 2 * sa, pan: 0.1, verb: 0.35 });
+        lead(TAIL(1), at(b0 + 2), 0.28, { inst: 'flute', s: 2 * sa, pan: 0.1, verb: 0.35 });
         mix.add(at(b0), S.dronePipe(2 * sa, at(b0 + 2, 3) - at(b0)), 0.05, 0.1, 0.3);
         drum(WALK, [b0], 0.4); drum(KEHERWA, [b0 + 1], 0.45); khartal(at(b0 + 1), at(b0 + 2), B / 2, 0.22);
         for (let t = at(b0 + 2), k = 0; t < at(b0 + 2, 3) - 1e-6; k++) {        // khartal and nagara accelerate
@@ -84,7 +89,7 @@
         gate = [at(b0 + 2, 3), at(b0 + 3)];
       } else if (kind === 'drop') {
         drop = at(b0);
-        for (const [inst, s, g, pan] of [['bowed', sa, 0.48, -0.15], ['flute', 2 * sa, 0.30, 0.15]]) lead(FOUND, at(b0), g, { hang: 0.5, inst, s, pan, verb: 0.3 });
+        for (const [inst, s, g, pan] of [['bowed', sa, 0.48, -0.15], ['flute', 2 * sa, 0.30, 0.15]]) lead(RES, at(b0), g, { hang: 0.5, inst, s, pan, verb: 0.3 });
         mix.add(at(b0), S.nagara(1.3), 0.8, 0, 0.45); mix.add(at(b0), S.ghungroo(1.5), 0.8, 0, 0.3);
         drum(KEHERWA, [b0, b0 + 1, b0 + 2], 0.45); khartal(at(b0), at(b0 + 3), B / 4, 0.22);
         for (const b of [b0 + 1, b0 + 2]) { mix.add(at(b), S.nagara(0.7), 0.5, 0, 0.4); mix.add(at(b, 2), S.nagara(0.4), 0.35, 0, 0.4) }
@@ -96,7 +101,7 @@
         hits.push(...[0, 0.5, 1, 1.5, 2, 2.5].map(x => [at(b0 + x), [130, 40, 50, 35, 35, 35][x * 2]]), [at(b0 + 3), 60]);
       } else if (kind === 'night') {
         mix.add(at(b0 - 1, 3), S.crickets(END - at(b0 - 1, 3) + 0.5), 0.05, 0, 0.3);
-        lead(HOME, at(b0), 0.30, { hang: 4.5, pan: -0.05, verb: 0.4 });
+        lead(HM, at(b0), 0.30, { hang: 4.5, pan: -0.05, verb: 0.4 });
         mix.add(at(b0 + 2), S.bell(587, 6), 0.18, 0.15, 0.6);
       }
     }

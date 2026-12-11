@@ -53,7 +53,7 @@
   // the saved Jaisalmer reel: the laptop reel's shots, with a story told in the traveller's voice
   const S = (at, p, c0, c1, grade) => ({ at, p, c0, c1, grade });
   const JAISALMER = {
-    title: 'The Unfinished Tune', word: 'JAISALMER', place: 'Jaisalmer',
+    title: 'The Unfinished Tune', word: 'JAISALMER', place: 'Jaisalmer', mood: 'folk',
     sections: ['open', 'walk', 'bazaar', 'fort', 'still', 'sand', 'build', 'drop', 'night'],
     shots: [
       S([0, 0], 12, [0.40, 0.52, 1.0], [0.40, 0.48, 1.18], 'morning'), S([2, 0], 12, [0.33, 0.58, 2.3], [0.36, 0.56, 2.5], 'morning'), S([3, 0], 12, [0.35, 0.25, 2.6], [0.35, 0.22, 2.9], 'morning'),
@@ -87,7 +87,7 @@
 
   // the saved Apollo 11 reel: no fiction here (real people, real history); the dates and quote are on the record
   const APOLLO = {
-    title: 'Eight Days in July', word: 'GIANT LEAP', place: 'Apollo 11',
+    title: 'Eight Days in July', word: 'GIANT LEAP', place: 'Apollo 11', mood: 'calm',
     sub: 'Told with real NASA photos and their dates. The music was made in your browser.',
     sections: [
       { kind: 'open', photos: [1], captions: ['Three astronauts. One job.', 'Land on the Moon, and come home.'] },
@@ -143,7 +143,7 @@
   function auto(photos, { place = '' } = {}) {
     const n = photos.length, sections = sectionsFor(n), by = assign(photos, sections), P = place.trim();
     return {
-      title: P ? `Finding ${P}` : 'The Picture in My Head', word: (P || 'THERE IT IS').toUpperCase().slice(0, 14), place: P,
+      title: P ? `Finding ${P}` : 'The Picture in My Head', word: (P || 'THERE IT IS').toUpperCase().slice(0, 14), place: P, mood: window.Music ? window.Music.moodFor(photos) : 'folk',
       sections: sections.map(k => ({ kind: k, photos: by[k], captions: (TEMPLATE[k] || []).map(f => f(P)) })),
     };
   }
@@ -158,8 +158,15 @@ The reel is cut to music written in code, with a fixed arc: a tune keeps stoppin
 The reel's sections, in this order (all of them, no others):
 ${sections.map(k => `- ${k} (${LEN[k]} bars): ${ROLE[k].what}. Photos: ${ROLE[k].photos}. Captions: ${ROLE[k].caps}.`).join('\n')}
 
+Also write the music, in "music":
+- "mood": folk (heritage, markets, villages, travel with a past), calm (family, nostalgia, nature, quiet moments, history), pop (friends, trips, parties, bright days) or edm (sports, nightlife, festivals, big energy). Pick what suits these photos and this story.
+- "key": a note name such as "D" or "F#"; "scale": major, minor, dorian, mixolydian, phrygian, harmonic minor or bhairav.
+- "motif": the tune, as [[degree, beats], ...] adding up to exactly 8 beats. It is the phrase that keeps stopping short, so it must NOT end on degree 0 or 7.
+- "resolve": the same tune finally finished, 12 beats, ending on degree 7. It plays on the drop, so make it sound like the obvious answer to the motif (start like it, then go home).
+Degrees: 0 is the key note, 1 to 6 the scale steps above it, 7 the octave, negative numbers below. Beats: 0.25 to 4. Keep it singable: mostly steps, a few leaps, a clear rhythm.
+
 Rules: pick the photos that suit each section; use a photo only once if you can. Captions: first person or close third person, at most 10 words each, plain and specific to what is in the photos; no hashtags or emoji. "word" is ONE big word shown on the drop (a place or the story's theme, max 12 letters). "title" is the story's title for the end card (2-5 words).
-Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","sections":[{"kind":"open","photos":[1],"captions":["",""]}]}`;
+Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"mood":"","key":"","scale":"","motif":[[0,1]],"resolve":[[0,1]]},"sections":[{"kind":"open","photos":[1],"captions":["",""]}]}`;
   }
   function fromSpec(j, n, { place = '' } = {}) {
     const want = sectionsFor(n), got = Array.isArray(j.sections) ? j.sections : [], str = (s, m) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, m);
@@ -168,7 +175,9 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","sections":
       return { kind: k, photos: ph, captions: (s.captions || []).map(c => str(c, 90)).filter(Boolean).slice(0, ROLE[k].caps) };
     });
     if (sections.filter(s => s.photos.length).length < want.length - 1) throw new Error('the plan left out too many sections');
-    return { title: str(j.title, 40) || 'A Story', word: str(j.word, 14).toUpperCase() || (place || 'THIS').toUpperCase(), place, logline: str(j.logline, 200), sections };
+    const mu = j.music && typeof j.music === 'object' ? j.music : {}, M = window.Music;
+    const mood = M && M.MOODS[mu.mood] ? mu.mood : null, tune = mu.motif || mu.key || mu.scale ? { key: str(mu.key, 3), scale: str(mu.scale, 20).toLowerCase(), motif: mu.motif, resolve: mu.resolve } : null;
+    return { title: str(j.title, 40) || 'A Story', word: str(j.word, 14).toUpperCase() || (place || 'THIS').toUpperCase(), place, logline: str(j.logline, 200), mood, tune, sections };
   }
 
   // ---------------------------------------------------------------- spec -> shots and captions on the beat
@@ -223,7 +232,7 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","sections":
     const drop = lay.find(s => s.kind === 'drop'), last = shots[shots.length - 1];
     const used = new Set(shots.map(s => s.p)).size;
     return {
-      sections: kinds, grades: GRADES, shots, captions,
+      sections: kinds, mood: spec.mood || null, tune: spec.tune || null, grades: GRADES, shots, captions,
       title: drop ? { from: [drop.bar, 0.02], to: [drop.bar + 1, 0], text: spec.word } : null,
       end: { at: endAt, bg: (spec.end && spec.end.bg) || { p: last.p, grade: last.grade, c: [0.5, 0.45, 1.1] }, title: spec.title.toUpperCase(),
              sub: spec.sub || `A story told with ${used} real photos. The story is partly made up; the music was made in your browser.`, credit },

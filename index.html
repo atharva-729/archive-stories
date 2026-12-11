@@ -119,6 +119,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .recb{position:absolute;top:10px;left:10px;background:#e5484d;color:#fff;font:600 12px Inter,sans-serif;padding:4px 10px;border-radius:999px}
 .load.busy{background:rgba(0,0,0,.72);align-content:center;gap:14px;padding:24px;text-align:center;line-height:1.4}.load.busy p{margin:0;max-width:85%}.reelbtns{display:grid;gap:8px;flex:1 1 220px}
 .rs{min-height:1.4em;font-size:13.5px;color:var(--mute);margin:4px 0 0!important}.rs.err{color:#e5484d}.reelbox details{margin-top:12px}.reelbox summary{cursor:pointer;font-weight:600;font-size:14px;margin-bottom:10px}
+.moods{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13.5px;color:var(--mute);margin:2px 0 10px}.moods button{min-height:34px;padding:0 13px;font-size:13.5px}.moods button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .byo{font-size:13px;color:var(--mute);margin:8px 0 0}.byo a{color:inherit}
 .api{margin-top:10px;font-size:13.5px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}.api summary{cursor:pointer;font-weight:600}
 .api label{display:block;margin:10px 0 4px;font-weight:600}.api label i{font-weight:400;font-style:normal;color:var(--mute)}.api label.chk{display:flex;gap:8px;align-items:center;font-weight:400}
@@ -178,6 +179,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
     <section class="reelbox" id="reelbox" aria-labelledby="reel-h">
       <h2 id="reel-h">A reel with music</h2>
       <p class="rl">The photos on the left as a 30 to 65 second reel: a short story, cut to folk music that is written and played right here in your browser. No music library, nothing generated, nothing uploaded.</p>
+      <div class="moods" id="moods" role="group" aria-label="Music">Music: <button type="button" data-m="" aria-pressed="true">Auto</button><button type="button" data-m="folk" aria-pressed="false">Folk</button><button type="button" data-m="calm" aria-pressed="false">Calm</button><button type="button" data-m="pop" aria-pressed="false">Pop</button><button type="button" data-m="edm" aria-pressed="false">EDM</button></div>
       <div class="reelrow">
         <div class="stage" id="reelstage" hidden><canvas id="reelc" width="1080" height="1920"></canvas>
           <div class="ov" id="reelov" hidden><div class="spin"></div><p id="reelovt"></p><div class="pbar"><i id="reelovb"></i></div></div>
@@ -213,6 +215,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 
 <script src="reel/synth.js"></script>
 <script src="reel/folk.js"></script>
+<script src="reel/music.js"></script>
 <script src="reel/film.js"></script>
 <script src="reel/plan.js"></script>
 <script>
@@ -779,22 +782,28 @@ function reelCredit(){if(MINE)return 'Your own photos, edited on your device. Mu
   return names.length?`Photos: ${A==='apollo'?'NASA (public domain)':`Wikimedia Commons (CC BY / CC BY-SA): ${names.join(', ')}`}. Music synthesised in code.`:'Photos: the Kodak PhotoCD test images. Music synthesised in code.'}
 function reelSpec(){if(REELSPEC&&REELSPEC.imgs===IMG)return REELSPEC.spec;if(!MINE&&A==='jaisalmer')return ReelPlan.JAISALMER;if(!MINE&&A==='apollo')return ReelPlan.APOLLO;
   return ReelPlan.auto(reelPhotos(),{place:MINE?$('#place').value.trim():''})}
-const STEP={tanpura:'the drone',open:'the opening',walk:'setting out',bazaar:'the busy part',fort:'the echoes',still:'a quiet moment',sand:'the wind',build:'the build-up',drop:'the drop',night:'the ending',reverb:'the room sound',master:'the final mix'};
+let MOOD='',making=false;   // '' = the plan's own mood (the saved story's, Claude's, or picked from the photos)
+const STEP={tanpura:'the beat',open:'the opening',walk:'setting out',bazaar:'the busy part',fort:'the echoes',still:'a quiet moment',sand:'the wind',build:'the build-up',drop:'the drop',night:'the ending',reverb:'the room sound',master:'the final mix'};
 function rov(t,f){$('#reelstage').hidden=false;$('#reelov').hidden=!t;if(!t)return;$('#reelovt').textContent=t;$('#reelovb').parentNode.hidden=f==null;if(f!=null)$('#reelovb').style.width=Math.round(f*100)+'%'}
 const rprog=t=>{$('#reelpb').style.width=REEL?Math.min(100,Math.max(0,100*t/REEL.R.music.end))+'%':'0'};
 function resetReel(){REEL=null;REELSPEC=null;$('#reelstage').hidden=$('#reelplay').hidden=$('#reelsave').hidden=true;rprog(0);$('#reelmake').querySelector('b').textContent='🎵 Make a reel';rstat('')}
-async function makeReel(){rov('Getting the photos ready…',.02);rstat('Making the reel. It takes about 10 seconds (longer on a phone).');$('#reelstage').scrollIntoView({behavior:'smooth',block:'nearest'});await paint();
+async function makeReel(){making=true;try{return await makeReel0()}finally{making=false}}
+async function makeReel0(){rov('Getting the photos ready…',.02);rstat('Making the reel. It takes about 10 seconds (longer on a phone).');$('#reelstage').scrollIntoView({behavior:'smooth',block:'nearest'});await paint();
   const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit()});plan.image=n=>IMG[n-1];
-  const key=plan.sections.join();if(!MUSIC[key])MUSIC[key]=await Folk.score(plan.sections,{bpm:100,onStep:(k,i,n)=>rov(`Writing the music: ${STEP[k]||k}…`,.05+.65*i/n)});
+  const mood=MOOD||plan.mood||Music.moodFor(reelPhotos()),tune=plan.tune||null,key=`${mood}|${plan.sections.join()}|${JSON.stringify(tune)}`;
+  if(!MUSIC[key])MUSIC[key]=await Music.score(plan.sections,{mood,tune,onStep:(k,i,n)=>rov(`Writing the ${Music.MOODS[mood].label.toLowerCase()} music: ${STEP[k]||k}…`,.05+.65*i/n)});
   rov('Editing the photos…',.7);await paint();const R=await Film.prepare(plan,MUSIC[key],{onStep:(i,n)=>rov(`Editing the photos… ${i} of ${n}`,.7+.3*i/n)});
-  REEL={R,imgs:IMG,spec,file:null};rov(null);Film.draw($('#reelc').getContext('2d'),R,0.6);$('#reelplay').hidden=$('#reelsave').hidden=false;return REEL}
+  REEL={R,imgs:IMG,spec,mood,file:null};rov(null);markMood(mood);Film.draw($('#reelc').getContext('2d'),R,0.6);$('#reelplay').hidden=$('#reelsave').hidden=false;return REEL}
 async function playReel(){const btn=$('#reelplay'),ctl=new AbortController();reeling=ctl;btn.querySelector('b').textContent='■ Stop';rprog(0);
-  rstat(`Playing “${REEL.spec.title}” with sound. Can't hear it? Turn the volume up.`);
+  const tn=REEL.spec.tune?Music.tuneOf(REEL.spec.tune,REEL.mood):null;rstat(`Playing “${REEL.spec.title}”, ${Music.MOODS[REEL.mood].label.toLowerCase()} music${tn&&tn.custom?`, a tune ${who()==='Claude'?'Claude':'the model'} wrote in ${tn.key} ${tn.scale}`:''}. Can't hear it? Turn the volume up.`);
   try{await Film.play($('#reelc'),REEL.R,{signal:ctl.signal,onTime:rprog})}finally{reeling=null;btn.querySelector('b').textContent='▶ Play again'}}
 const reelTitle=()=>REEL?`${REEL.spec.title}${REEL.spec.logline?': '+REEL.spec.logline:''}`:'';
 $('#reelmake').addEventListener('click',async()=>{if(reeling)return;Film.unlock();const btn=$('#reelmake');btn.disabled=true;
   try{if(!REEL||REEL.imgs!==IMG)await makeReel();btn.querySelector('b').textContent='🎵 Make it again';await playReel();rstat(`“${REEL.spec.title}”: ${Math.round(REEL.R.music.end)} s. Save reel keeps it as one video.`)}
   catch(e){console.error(e);rov(null);rstat('Could not make the reel in this browser: '+(e&&e.message||e),true)}finally{btn.disabled=false}});
+function markMood(m){document.querySelectorAll('#moods button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.m===MOOD));if(!b.dataset.m)b.textContent=MOOD||!m?'Auto':`Auto (${Music.MOODS[m].label})`})}
+document.querySelectorAll('#moods button').forEach(b=>b.addEventListener('click',async()=>{if(rbusy||making||$('#reelsave').disabled)return;if(reeling)reeling.abort();MOOD=b.dataset.m;markMood(REEL&&REEL.mood);
+  if(!REEL)return;Film.unlock();await new Promise(r=>setTimeout(r,50));try{REEL=null;await makeReel();await playReel()}catch(e){console.error(e);rov(null);rstat('Could not make that music here.',true)}}));
 $('#reelplay').addEventListener('click',async()=>{if(reeling){reeling.abort();return}if(!REEL)return;Film.unlock();await playReel()});
 $('#reelai').addEventListener('click',async()=>{if(rbusy){rbusy.abort();return}Film.unlock();rbusy=new AbortController();const btn=$('#reelai'),lab=btn.querySelector('b').textContent;btn.querySelector('b').textContent='■ Stop';
   try{rov(`${who()==='Claude'?'Claude':'The model'} is looking at the photos… (this takes a minute)`);rstat('Writing the story for the reel.');await paint();const blob=await sheet(),place=$('#place').value.trim()||(!MINE?ARCH[A].place:''),ls=IMG.map((_,i)=>labelOf(i+1)).filter(Boolean);
