@@ -9,6 +9,7 @@ const KM = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b[0] - a[0]) * r
 const pop = x => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0x0F0F0F0F) * 0x01010101) >>> 24 };
 const ham = (a, b) => pop(a[0] ^ b[0]) + pop(a[1] ^ b[1]);
 const med = a => { if (!a.length) return 0; const s = [...a].sort((p, q) => p - q); return s[s.length >> 1] };
+const whenOf = p => p.src === 'file' ? { year: null } : { t: p.t, year: +(p.local || '').slice(0, 4) || new Date(p.t).getFullYear(), day: p.local ? p.local.slice(0, 10) : null, hour: p.local && !p.nohour ? +p.local.slice(11, 13) : null };
 const fmtD = (t, o) => new Date(t).toLocaleDateString('en-GB', o || { day: 'numeric', month: 'short', year: 'numeric' });
 const IMG_RX = /\.(jpe?g|png|webp|heic|heif)$/i;
 
@@ -31,13 +32,18 @@ function scanFiles(files, onProgress) {
 
 /* ---- classify: what is not a camera photo, or not a good one ---- */
 function classify(lib) {
+  const fwd = [];
   for (const p of lib) {
     if (p.skip) continue;
     const camera = !!(p.make || p.model);
     if (p.type === 'png' && !camera && (p.flat > .25 || p.h > p.w * 1.9)) p.skip = 'screenshot';
     else if (/screenshot|screen shot|scrn/i.test(p.name)) p.skip = 'screenshot';
-    else if (!camera && p.src === 'file') p.skip = 'forwarded';   // chat forwards and downloads: no camera data at all
+    else if (!camera && (p.src === 'file' || /-WA\d|whatsapp/i.test(p.name))) fwd.push(p);   // chat forwards and downloads: no camera data
   }
+  // set forwards aside only in a camera roll, where they are clutter. A folder that is mostly forwards (a trip shared
+  // on WhatsApp, a download from a shared album) is the photos themselves.
+  const kept = lib.filter(p => !p.skip).length;
+  if (fwd.length < kept / 2) for (const p of fwd) p.skip = 'forwarded';
 }
 
 /* ---- stage 2: moments ---- */
@@ -81,14 +87,19 @@ function moments(lib) {
     const items = ev.slice(i, i + 3).flatMap(e => e[1]); if (items.length >= 20) res.push(make('everyday', items, { start: items[0].t, end: items[items.length - 1].t }, home));
   }
   const W = { trip: 3, day: 2, everyday: 1 };
-  return res.sort((a, b) => W[b.kind] - W[a.kind] || b.score - a.score);
+  res.sort((a, b) => W[b.kind] - W[a.kind] || b.score - a.score);
+  // never a dead end: the whole folder is always a choice (the only one, if nothing above came out of it)
+  if (ph.length >= 4 && (res.length !== 1 || res[0].items.length < ph.length)) {
+    const all = make('all', ph, { start: ph[0].t, end: ph[ph.length - 1].t }, home); all.title = res.length ? 'The whole folder' : `All ${ph.length} photos`; res.push(all);
+  }
+  return res;
 }
 function make(kind, items, m, home) {
   const g = items.filter(p => p.gps).map(p => p.gps), gps = g.length ? [med(g.map(x => x[0])), med(g.map(x => x[1]))] : null;
   const days = Math.max(1, Math.round((new Date(m.end).setHours(0, 0, 0, 0) - new Date(m.start).setHours(0, 0, 0, 0)) / 864e5) + 1);
   const km = gps && home ? Math.round(KM(gps, home)) : null;
   const s = new Date(m.start), e = new Date(m.end), same = s.toDateString() === e.toDateString();
-  const when = kind === 'everyday' ? `${fmtD(m.start, { month: 'short', year: 'numeric' })} – ${fmtD(m.end, { month: 'short', year: 'numeric' })}`
+  const when = kind === 'everyday' || kind === 'all' ? `${fmtD(m.start, { month: 'short', year: 'numeric' })} – ${fmtD(m.end, { month: 'short', year: 'numeric' })}`
     : same ? fmtD(m.start, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
     : `${s.getDate()}${s.getMonth() !== e.getMonth() ? ' ' + fmtD(m.start, { month: 'short' }) : ''} – ${fmtD(m.end)}`;
   const hrs = (m.end - m.start) / 3600e3, from = new Date(m.start).getHours();
@@ -119,7 +130,7 @@ function pick(mo) {
   const pool = it.filter(p => !p.drop);
   for (const p of pool) p.q = Math.log(1 + p.sharp / (ms || 1)) + .8 * Math.log(1 + p.colour / (mc || 1)) - 1.5 * Math.abs(p.lum - 120) / 255 - p.bright;
   // spread through the moment: K slices in time order, best of each slice, never a near-copy of an earlier pick
-  const K = Math.min(24, Math.max(8, Math.round(pool.length / 12)));
+  const K = Math.min(24, Math.max(Math.min(pool.length, 14), Math.round(pool.length / 6)));   // a reel needs ~14-24
   const picks = [];
   for (let k = 0; k < K; k++) {
     const a = Math.floor(k * pool.length / K), b = Math.floor((k + 1) * pool.length / K);
@@ -230,6 +241,12 @@ function render(stats) {
   const h = document.createElement('div'); h.className = 'mhd';
   h.innerHTML = `<h2>Moments in this folder</h2><p></p>`;
   h.querySelector('p').textContent = stats; box.append(h);
+  if (!window.AS_ON_CLAUDE && !MOMENTS.some(m => m.ml)) {
+    const lk = document.createElement('div'); lk.className = 'mlook';
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Look closer (optional)';
+    const t = document.createElement('small'); t.textContent = 'The picks above use dates and simple pixel maths. This runs an image model on this device to judge looks and find people: about 85 MB to download once, and nothing is uploaded.';
+    b.addEventListener('click', () => { b.disabled = true; b.textContent = 'Looking closer…'; look() }); lk.append(b, t); h.append(lk);
+  }
   const row = document.createElement('div'); row.className = 'mrow'; box.append(row);
   MOMENTS.forEach((m, k) => {
     const c = document.createElement('button'); c.className = 'mcard'; c.type = 'button';
@@ -246,7 +263,7 @@ function open(k) {
   const d = $('#mdet'); d.innerHTML = '';
   const top = document.createElement('div'); top.className = 'mtop';
   const t = document.createElement('h3'); t.textContent = `${m.title} · ${m.when}`;
-  const go = document.createElement('button'); go.className = 'go'; go.type = 'button'; go.textContent = 'Make a story from this';
+  const go = document.createElement('button'); go.className = 'go'; go.type = 'button'; go.textContent = `Use these ${m.picks.length} photos`;
   go.addEventListener('click', () => story(m)); top.append(t, go); d.append(top);
   const g = document.createElement('div'); g.className = 'mgrid';
   m.picks.forEach(p => { const f = document.createElement('figure'); f.append(tn(p)); const cap = document.createElement('figcaption');
@@ -264,12 +281,12 @@ async function story(m) {
   if (AS.busy) { AS.busy(`Opening ${m.picks.length} photos at full size…`, 0); await AS.paint() } else AS.status(`Opening ${m.picks.length} photos at full size…`);
   const imgs = [], meta = [];
   for (const p of m.picks) { if (AS.busy) AS.busy(`Opening photos at full size… ${imgs.length + 1} of ${m.picks.length}`, 0.8 * imgs.length / m.picks.length); try { const b = await createImageBitmap(FILES[p.i]), s = Math.min(1, 2048 / Math.max(b.width, b.height)), c = document.createElement('canvas');
-    c.width = Math.round(b.width * s); c.height = Math.round(b.height * s); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close(); imgs.push(c); meta.push({ year: p.src !== 'file' ? new Date(p.t).getFullYear() : null }) } catch (_) {} }
+    c.width = Math.round(b.width * s); c.height = Math.round(b.height * s); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close(); imgs.push(c); meta.push(whenOf(p)) } catch (_) {} }
   // the mosaic is built from every photo in the moment, using the small previews already in memory
   const tiles = [];
-  for (const p of m.items) if (p.thumb) { try { tiles.push(await createImageBitmap(p.thumb)) } catch (_) {} }
-  const word = m.word || (m.kind === 'trip' ? 'AWAY' : m.kind === 'everyday' ? 'LATELY' : 'THAT DAY');
-  AS.useImages(imgs, { meta, title: `${m.title}, ${fmtD(m.start, { month: 'short', year: 'numeric' })}`, word, tiles, tileCount: m.items.length });
+  for (const p of m.items.length > 600 ? m.items.filter((_, i) => i % Math.ceil(m.items.length / 600) === 0) : m.items) if (p.thumb) { try { tiles.push(await createImageBitmap(p.thumb)) } catch (_) {} }
+  const word = m.word || (m.kind === 'trip' ? 'AWAY' : m.kind === 'everyday' || m.kind === 'all' ? 'LATELY' : 'THAT DAY');
+  AS.useImages(imgs, m.kind === 'all' ? { meta, tiles, tileCount: m.items.length } : { meta, title: `${m.title}, ${fmtD(m.start, { month: 'short', year: 'numeric' })}`, word, tiles, tileCount: m.items.length, moment: m.title });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -282,18 +299,29 @@ async function run(fileList) {
   LIB = await scanFiles(FILES, (d, n) => AS.status(`Scanning on this device… ${d.toLocaleString()} / ${n.toLocaleString()}`));
   const t1 = performance.now();
   classify(LIB);
+  const usable = LIB.filter(p => !p.skip);
+  if (!usable.length) {
+    const heic = LIB.filter(p => p.skip === 'heic').length;
+    AS.status(heic ? `These are HEIC photos (${heic}), which this browser cannot open on Windows. On an iPhone, set Settings › Camera › Formats › Most Compatible, or share them as JPEG, then choose them again.`
+      : 'None of these files open here as photos (JPEG, PNG or WebP).', true); return -1;
+  }
+  if (usable.length <= 30) {   // a small folder: no moments to choose between, use them all, in time order
+    const ph = usable.sort((a, b) => a.t - b.t); await story({ title: '', picks: ph, items: ph, start: ph[0].t, kind: 'all' }); return -1;
+  }
   MOMENTS = moments(LIB).map(pick);
+  if (MOMENTS.length === 1 && MOMENTS[0].kind === 'all') { await story(MOMENTS[0]); return -1 }   // nothing to choose between
   const t2 = performance.now();
   const sk = {}; LIB.forEach(p => { if (p.skip) sk[p.skip] = (sk[p.skip] || 0) + 1 });
   const stats = `${FILES.length.toLocaleString()} files scanned in ${((t1 - t0) / 1000).toFixed(1)} s, grouped in ${Math.round(t2 - t1)} ms. ` +
     `${MOMENTS.length} moments. Set aside: ${Object.entries(sk).map(([k, v]) => `${v} ${k}`).join(', ') || 'nothing'}.`;
-  STATS = stats; OPEN = 0; render(stats); if (MOMENTS.length) open(0);
-  AS.status(`Found ${MOMENTS.length} moments. Pick one to see what was chosen and why.`);
+  STATS = stats; OPEN = 0; if (MOMENTS.length && AS.stage) AS.stage('scan'); render(stats); if (MOMENTS.length) open(0);
+  AS.status(`Found ${MOMENTS.length - 1} moment${MOMENTS.length === 2 ? '' : 's'} in ${FILES.length.toLocaleString()} files, plus the whole folder. Pick one to see what was chosen and why.`);
   window.__scan = { LIB, MOMENTS, ms: { scan: t1 - t0, group: t2 - t1 } };   // for tests
-  look();
   return MOMENTS.length;
 }
-window.ASScan = { run };   // the "Choose photos" button sends more than 30 photos here
-$('#folder').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (!f.length) return; if (AS.busy) AS.busy(`Opening ${f.length.toLocaleString()} files…`);
-  run(f).catch(() => AS.status('Could not scan that folder here.', true)).finally(() => { if (AS.busy) AS.busy() }) });
+/* dates (and GPS) for a few photos chosen straight into a story: the same worker read, no grouping */
+async function meta(files) { const lib = await scanFiles(files, () => {}); return lib.map(p => ({ ...whenOf(p), gps: p.gps || null })) }
+window.ASScan = { run, meta, look };   // the "Choose photos" button sends more than 30 photos here
+['#folder', '#folder2', '#folder3'].forEach(k => { const el = $(k); if (el) el.addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (!f.length) return; if (AS.busy) AS.busy(`Opening ${f.length.toLocaleString()} files…`);
+  run(f).catch(err => { console.error(err); AS.status('Could not scan that folder here: ' + (err && err.message || err), true) }).finally(() => { if (AS.busy) AS.busy() }) }) });
 })();

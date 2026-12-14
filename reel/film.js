@@ -147,16 +147,20 @@
     });
   }
 
-  // play the reel on a canvas with its music; record = true also records it. Resolves with {blob, type} or null.
-  async function play(canvas, R, { record = false, onTime, signal } = {}) {
-    const x = canvas.getContext('2d'), m = R.music; unlock(); draw(x, R, 0);
+  // play the reel on a canvas with its music, from `from` seconds; record = true records it (always from the start).
+  // Resolves with {blob, type} or null. seek(t) moves a reel that is playing; it returns false if it cannot (then play again from t).
+  let SEEK = null;
+  function seek(t) { return SEEK ? (SEEK(t), true) : false }
+  async function play(canvas, R, { record = false, onTime, signal, from = 0 } = {}) {
+    const x = canvas.getContext('2d'), m = R.music; unlock(); from = record ? 0 : Math.max(0, Math.min(from, m.end - 0.05)); draw(x, R, from);
     if (!record) {                           // through the <audio> element; its clock, smoothed between its updates
       let ok = true;
-      try { EL.src = wavURL(m); EL.currentTime = 0; await EL.play() } catch (_) { ok = false }
+      try { if (EL.src !== wavURL(m)) EL.src = wavURL(m); EL.currentTime = from; await EL.play(); if (Math.abs(EL.currentTime - from) > 0.3) EL.currentTime = from } catch (_) { ok = false }
       if (ok) {
         let base = -1, at = 0;
         const clock = () => { const ct = EL.currentTime, now = performance.now(); if (ct !== base) { base = ct; at = now } return EL.ended ? m.end : EL.paused ? ct : base + (now - at) / 1000 };
-        await loop(x, R, clock, { onTime, signal }); EL.pause(); return null;
+        SEEK = t => { EL.currentTime = Math.max(0, Math.min(t, m.end - 0.05)); base = -1 };
+        try { await loop(x, R, clock, { onTime, signal }) } finally { SEEK = null; EL.pause() } return null;
       }
     }
     const ac = AC0; if (!ac) throw new Error('This browser cannot play sound.');
@@ -171,7 +175,7 @@
       rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6, audioBitsPerSecond: 192000 }); rec.ondataavailable = e => { if (e.data.size) parts.push(e.data) };
       rec.start(1000);
     }
-    const t0 = ac.currentTime + 0.2; srcN.start(t0);
+    const t0 = ac.currentTime + 0.2 - from; srcN.start(t0 + from, from);
     await loop(x, R, () => ac.currentTime - t0, { onTime, signal });
     try { srcN.stop() } catch (_) {}
     let out = null;
@@ -179,5 +183,5 @@
     return out;
   }
 
-  window.Film = { W, H, prepare, draw, play, unlock, grade, cam, get audio() { return EL }, get context() { return AC0 } };
+  window.Film = { W, H, prepare, draw, play, seek, unlock, grade, cam, get audio() { return EL }, get context() { return AC0 } };
 })();

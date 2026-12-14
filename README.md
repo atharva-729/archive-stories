@@ -197,6 +197,20 @@ When most photos carry a year and the archive spans three years or more, the aut
 - **A reel with music** on the page: any archive becomes a 34 to 65 second reel cut to folk music synthesised in the browser (`reel/synth.js`, `folk.js`, `film.js`, `plan.js`), saved as one MP4 with its music. The samples have saved stories; a model can write one for any photos (✨); with no AI an automatic plan and a short story template are used. Reel stories may be lightly made up and say so on the end card.
 - **Use your own model API:** on GitHub Pages the ✨ buttons work with an API the viewer enters (Anthropic Messages or OpenAI-style chat completions, streamed). The address and key stay in the browser; `?api=<address>&model=<id>` in a privately shared link fills them in. Nothing about any particular service is in the repo.
 
+## Redesign: one flow, privacy first (14 Dec 2026)
+
+Feedback from a first-time user: after choosing a folder the page still showed the sample and every button, Remix seemed to do nothing, and there was no way to get a reel without AI or typing. The page now has three stages:
+
+- **Start:** one "Choose photos" button (or a whole folder), three promises (nothing uploaded, no AI looks at your photos, real photos only) and example photos to try. No AI anywhere on it.
+- **Pick a moment** (more than 30 photos): the scan's moments, full width. The on-device image model ("Look closer") now runs only when asked.
+- **Your photos:** what you chose stays on screen (thumbnails, count, dates). The reel is made straight away and waits for ▶ (sound needs a tap); a Story slides tab sits beside it. Three ways to make it:
+  - **Just make it** (no AI): the photos in the order their camera dates say, captions only from those dates ("Day 2 · Saturday", "Evening"), cut to music. Without dates, the short story template.
+  - **Tell it my story** (no AI): your lines become the captions in order, first line opens, last line closes.
+  - **Let AI write it** (optional): the only option that sends anything off the device (one contact sheet), and only when its button is pressed.
+- **Folders that used to give nothing now work:** photos with no camera data (WhatsApp, downloads) are set aside only when they are a minority; dates come from file names when EXIF has none (`IMG-20241012-WA0007`, `PXL_20241012_183211123`, `WhatsApp Image 2024-10-12 at 18.32.11`); a folder of 30 photos or fewer goes straight in; "The whole folder" is always a choice; HEIC-only folders say what to do.
+- **A seek bar** on the reel: drag to jump (picture and sound together), tap the reel to pause and resume where it was.
+- **Remix** makes a visibly new cut: a new opening slide, new photo picks and look, the next music mood (unless you chose one), and says what changed.
+
 ## Phase 5 (later, pick one)
 
 - **Mood arrangements:** Claude picks calm, upbeat or epic. Add 2 arrangements to the synth (slow piano/pad, upbeat), so a Jaisalmer sunset story doesn't get an EDM drop.

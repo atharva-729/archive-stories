@@ -115,10 +115,13 @@
     walk: p => p.mean / 255 + p.blue,
     still: p => p.skin + (1 - p.sat),
   };
-  function assign(photos, sections) {
-    const all = photos.map((_, i) => i + 1), used = new Set(), out = {};
+  // a small seeded random number generator: the same seed gives the same cut, a new seed (Remix) a different one
+  function rng(seed) { let s = (Math.imul(seed | 0, 2654435761) >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 } }
+  function assign(photos, sections, seed = 0) {
+    const all = photos.map((_, i) => i + 1), used = new Set(), out = {}, R = seed ? rng(seed) : null, jit = {};
+    const sc = (kind, n) => { const k = kind + n; if (!(k in jit)) jit[k] = R ? 0.55 + 0.9 * R() : 1; return SCORE[kind](photos[n - 1]) * jit[k] };
     const pick = (kind, k) => {
-      const ranked = [...all].sort((a, b) => SCORE[kind](photos[b - 1]) - SCORE[kind](photos[a - 1]));
+      const ranked = [...all].sort((a, b) => sc(kind, b) - sc(kind, a));
       const got = ranked.filter(n => !used.has(n)).slice(0, k);
       for (const n of ranked) if (got.length < k && !got.includes(n)) got.push(n);   // too few photos: reuse the best fits
       got.forEach(n => used.add(n)); return got;
@@ -140,11 +143,53 @@
     build: [() => 'And right at the end of the day…', () => 'there it was.'],
     night: [() => 'That was the picture in my head.', p => p ? `Thank you, ${p}.` : 'Now it’s here too.'],
   };
-  function auto(photos, { place = '' } = {}) {
-    const n = photos.length, sections = sectionsFor(n), by = assign(photos, sections), P = place.trim();
+  // dates, for captions that only say what the photos' own dates show
+  const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dayOf = p => p.day || (p.t ? new Date(p.t).toISOString().slice(0, 10) : null);
+  const dparts = d => { const [y, m, dd] = d.split('-').map(Number); return { y, wd: WD[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()], short: `${dd} ${MO[m - 1]}`, ms: Date.UTC(y, m - 1, dd) } };
+  const partOf = h => h == null ? '' : h < 5 ? 'Late at night' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 21 ? 'Evening' : 'Night';
+
+  /* the plan with no AI. photos may carry t (ms), day ('YYYY-MM-DD', local) and hour (local) from their EXIF dates.
+     - dated photos: the reel follows the order they were taken in, and the captions only say what the dates show
+     - lines: the viewer's own words, spread over the caption slots in order
+     - otherwise: the short story template above (the end card says it is partly made up)
+     seed: 0 for the first cut; Remix passes 1, 2, 3… for different photo picks and a different look. */
+  function auto(photos, { place = '', title = '', word = '', lines = null, seed = 0 } = {}) {
+    const n = photos.length, sections = sectionsFor(n), by = assign(photos, sections, seed), P = place.trim(), T = title.trim();
+    let secs = sections.map(k => ({ kind: k, photos: by[k] }));
+    const days = [...new Set(photos.map(dayOf).filter(Boolean))].sort(), dated = photos.filter(p => p.t).length >= Math.max(3, n * 0.6);
+    if (dated) {   // the same photos, in the order they were taken
+      const ord = secs.flatMap(s => s.photos).sort((a, b) => (photos[a - 1].t || Infinity) - (photos[b - 1].t || Infinity));
+      let i = 0; secs = secs.map(s => ({ kind: s.kind, photos: s.photos.map(() => ord[i++]) }));
+    }
+    const look = seed ? ['', 'soft', 'bold'][seed % 3] : '', mood = window.Music ? window.Music.moodFor(photos) : 'folk';
+    const L = (lines || []).map(t => String(t).replace(/\s+/g, ' ').trim().slice(0, 90)).filter(Boolean);
+    if (L.length) {   // your words, in order: the first line opens, the last one closes, the rest spread between
+      const slots = []; secs.forEach((s, i) => { s.captions = new Array(ROLE[s.kind].caps).fill(''); for (let k = 0; k < ROLE[s.kind].caps; k++) slots.push([i, k]) });
+      const use = L.slice(0, slots.length);
+      use.forEach((t, i) => { const at = use.length === 1 ? 0 : Math.round(i * (slots.length - 1) / (use.length - 1)), [si, k] = slots[at]; secs[si].captions[k] = t });
+      return { title: P || T || 'My story', word: (P || word || 'THIS ONE').toUpperCase().slice(0, 14), place: P, mood, look, sections: secs,
+               sub: `Told with {n} of your photos, in your own words. The music was made in your browser.` };
+    }
+    if (dated && days.length) {
+      const first = dparts(days[0]), last = dparts(days[days.length - 1]), span = Math.round((last.ms - first.ms) / 864e5) + 1;
+      const label = p => { const d = dayOf(p); if (!d) return ''; const q = dparts(d);
+        return days.length < 2 ? partOf(p.hour) : span <= 14 ? `Day ${Math.round((q.ms - first.ms) / 864e5) + 1} · ${q.wd}` : `${q.short}${first.y !== last.y ? ' ' + q.y : ''}` };
+      const full = `${first.wd}, ${first.short} ${first.y}`, name = P || T;
+      let shown = label(photos[secs[0].photos[0] - 1]);
+      secs.forEach(s => {
+        const caps = ROLE[s.kind].caps; s.captions = new Array(caps).fill('');
+        if (s.kind === 'open') { s.captions = [name || full, name ? full : days.length > 1 ? `${span} days` : partOf(photos[s.photos[0] - 1].hour)]; return }
+        if (!caps) return;
+        const lb = label(photos[s.photos[0] - 1]); if (lb && lb !== shown) { s.captions[0] = lb; shown = lb }
+        if (s.kind === 'night') s.captions[1] = `${n} photos${days.length > 1 ? `, ${span} days` : ''}.`;
+      });
+      return { title: name || (days.length > 1 ? `${first.short}${first.y !== last.y ? ' ' + first.y : ''} – ${last.short} ${last.y}` : full), word: (P || word || (days.length > 1 ? `${span} DAYS` : 'THAT DAY')).toUpperCase().slice(0, 14),
+               place: P, mood, look, sections: secs, sub: `Told with {n} of your photos, in the order they were taken. The music was made in your browser.` };
+    }
     return {
-      title: P ? `Finding ${P}` : 'The Picture in My Head', word: (P || 'THERE IT IS').toUpperCase().slice(0, 14), place: P, mood: window.Music ? window.Music.moodFor(photos) : 'folk',
-      sections: sections.map(k => ({ kind: k, photos: by[k], captions: (TEMPLATE[k] || []).map(f => f(P)) })),
+      title: P ? `Finding ${P}` : T || 'The Picture in My Head', word: (P || word || 'THERE IT IS').toUpperCase().slice(0, 14), place: P, mood, look,
+      sections: secs.map(s => ({ ...s, captions: (TEMPLATE[s.kind] || []).map(f => f(P)) })),
     };
   }
 
@@ -222,7 +267,8 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"m
         const s = spec.sections[i], ph = s.photos.length ? s.photos : [1 + (i % photos.length)];
         for (const [off, j, mv] of SHOTS[L.kind]) {
           const p = ph[j % ph.length], info = photos[p - 1], [c0, c1] = moves(info, mv, shots.length);
-          const grade = L.kind === 'night' ? (info.mean < 95 ? 'night' : 'dawn') : GRADE_OF[L.kind];
+          const g0 = L.kind === 'night' ? (info.mean < 95 ? 'night' : 'dawn') : GRADE_OF[L.kind];
+          const grade = spec.look === 'soft' && L.kind !== 'night' ? (L.kind === 'drop' || L.kind === 'build' ? 'sunset' : 'soft') : spec.look === 'bold' && L.kind !== 'night' ? (L.kind === 'build' ? 'sunset' : 'joy') : g0;
           shots.push({ at: bar(L.bar + off, 0), p, c0, c1, grade });
         }
         (CAPS[L.kind] || []).forEach(([a, b], k) => { const t = s.captions && s.captions[k]; if (t) captions.push({ from: bar(L.bar + a[0], a[1]), to: bar(L.bar + b[0], b[1]), text: t }) });
@@ -235,7 +281,7 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"m
       sections: kinds, mood: spec.mood || null, tune: spec.tune || null, grades: GRADES, shots, captions,
       title: drop ? { from: [drop.bar, 0.02], to: [drop.bar + 1, 0], text: spec.word } : null,
       end: { at: endAt, bg: (spec.end && spec.end.bg) || { p: last.p, grade: last.grade, c: [0.5, 0.45, 1.1] }, title: spec.title.toUpperCase(),
-             sub: spec.sub || `A story told with ${used} real photos. The story is partly made up; the music was made in your browser.`, credit },
+             sub: spec.sub ? spec.sub.replace('{n}', used) : `A story told with ${used} real photos. The story is partly made up; the music was made in your browser.`, credit },
     };
   }
 

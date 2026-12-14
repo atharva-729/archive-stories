@@ -72,7 +72,19 @@ function when(m, file) {
     const t = Date.parse(iso + off);                      // no offset: read as this device's local time
     if (!isNaN(t)) return { t, src: off ? 'exif' : 'exif-local', local: iso };
   }
-  return { t: file.lastModified, src: 'file' };
+  return fromName(file.name) || { t: file.lastModified, src: 'file' };
+}
+/* no EXIF date: many phones and apps write it into the file name instead.
+   IMG_20241012_183211.jpg, PXL_20241012_183211123.jpg, 20241012_183211.jpg, IMG-20241012-WA0007.jpg (WhatsApp: date only),
+   WhatsApp Image 2024-10-12 at 18.32.11.jpeg, Screenshot 2024-10-12 183211.png, 2024-10-12 18.32.11.jpg */
+function fromName(name) {
+  const m = name.match(/(?:^|[^\d])((?:19|20)\d\d)[-_.]?(\d\d)[-_.]?(\d\d)(?:(?:[ _T-]|\s+at\s+)(\d\d)[-_.:]?(\d\d)[-_.:]?(\d\d)(?:\d{3})?)?(?!\d)/i);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, se] = m, Y = +y, M = +mo, D = +d;
+  if (Y < 1990 || Y > 2100 || M < 1 || M > 12 || D < 1 || D > 31 || (h != null && (+h > 23 || +mi > 59 || +se > 59))) return null;
+  const wa = name.match(/-WA(\d+)/i), iso = `${y}-${mo}-${d}T${h != null ? `${h}:${mi}:${se}` : '12:00:00'}`;
+  const t = Date.parse(iso) + (h == null && wa ? +wa[1] * 1000 : 0);   // WhatsApp keeps the order in its counter
+  return isNaN(t) ? null : { t, src: 'name', local: iso, nohour: h == null };
 }
 
 /* ---- pixel scores ---- */
