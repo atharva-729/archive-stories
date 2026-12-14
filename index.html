@@ -222,7 +222,7 @@ a.act{border:1px solid var(--line);background:var(--card)}.act b{font:600 15px I
         <p><b>This is the only option that sends anything off this device:</b> one small contact sheet of these photos (numbered thumbnails, about 1200 px wide) goes to the AI model below. It writes the words and picks the order; the editing still happens here.</p>
         <div class="row2"><button type="button" class="act go" id="reelai" hidden><b>✨ Let Claude write the reel</b><small>Sends the contact sheet, then plays the reel</small></button>
           <button type="button" class="act go" id="ask" hidden><b>✨ Let Claude direct the story</b><small>Sends the contact sheet, then plays the story</small></button>
-          <a class="act" id="toclaude" hidden href="https://claude.ai/artifact/HkS6zjRrA3824HGcyTZSwu" target="_blank" rel="noopener"><b>Open the claude.ai version</b><small>Needs a Claude account. Choose your photos again there</small></a></div>
+          <a class="act" id="toclaude" hidden href="https://claude.ai/artifact/HkS6zjRrA3824HGcyTZSwu" target="_blank" rel="noopener"><b>Open the claude.ai version</b><small>Claude picks the order and the crops and writes the music; your photos stay as they are. Needs a Claude account; choose your photos again there</small></a></div>
         <p class="byo" id="byo" hidden>Have a model API key? <a href="#api" id="openapi">Use your own model API</a> here.</p>
         <details class="api" id="api" hidden><summary>Use your own model API</summary>
           <p>For Anthropic's API, or any service that speaks its Messages API or OpenAI-style <code>/chat/completions</code>. The address and key stay in this browser and are sent only to that address.</p>
@@ -288,6 +288,23 @@ const $=s=>document.querySelector(s);
 const ON_CLAUDE=typeof claude!=='undefined'||!(/\.github\.io$/.test(location.hostname)||['localhost','127.0.0.1',''].includes(location.hostname));
 const cap=async n=>{if(!ON_CLAUDE)return null;for(let i=0;i<50;i++){try{return await claude.use(n)}catch(e){if(!(e instanceof ReferenceError))return null}await new Promise(r=>setTimeout(r,200))}return null};
 window.AS_ON_CLAUDE=ON_CLAUDE;
+/* PURE (the claude.ai version): the photos are never edited. The reel only crops them (a 9:16 frame moving over each one) and
+   cuts them to music: no colour grades, vignettes or flashes, no captions or words over them; Claude picks the photos, their
+   order and crops and writes the tune. The Story slides (collages and colour edits) and "Tell it my story" are not offered. */
+const PURE=ON_CLAUDE;
+if(PURE){const q=s=>document.querySelector(s);
+  q('.head .lede').textContent='Choose photos from a trip or an event. Claude picks the order and the crops and writes the music; your photos stay exactly as they are.';
+  const li=document.querySelectorAll('.promise li span');
+  li[0].innerHTML='<b>Your photos stay on this device.</b> Claude sees one small contact sheet, and only when you press ✨.';
+  li[1].innerHTML='<b>Real photos, never edited.</b> No filters and no captions: only crops and music.';
+  li[2].innerHTML='<b>Music written for your photos.</b> Claude writes the tune and it is played right here, so it is yours to post.';
+  q('.mode[data-mode=mine]').hidden=true;
+  q('.mode[data-mode=auto] small').textContent='Your photos in the order they were taken, crops from their light and colour, cut to music.';
+  q('.mode[data-mode=ai] .tag2').textContent='Claude';q('.mode[data-mode=ai] b').textContent='Let Claude make it';
+  q('.mode[data-mode=ai] small').textContent='Claude picks the photos, their order and their crops, and writes the music.';
+  q('#p-ai p').innerHTML='<b>Sends one small contact sheet</b> of these photos (numbered thumbnails, about 1200 px wide) to Claude, under your Claude account. Claude picks the photos, their order and how each one is cropped, and writes the tune. Your photos are never edited and nothing is written over them.';
+  q('#reelai small').textContent='Sends the contact sheet, then plays the reel';
+  q('.foot p').innerHTML='<b>How it works.</b> The page reads your photos on this device and moves a 9:16 frame over each one, on the beat. The photos are never edited and nothing is written over them. With ✨, Claude sees one small contact sheet, picks the photos, their order and their crops, and writes the tune; the music is synthesised in this browser. Without it, the order comes from the photos’ dates and the crops from their light and colour.'}
 /* sample archives: Jaisalmer (Wikimedia Commons, credited) is the default; the Kodak film scans are the original set.
    masked: photos with a hand-checked sky mask (title behind the scene) and where to centre the 9:16 crop */
 const ARCH={
@@ -721,9 +738,9 @@ function autoPlan(o={}){
   return {title:($('#place').value.trim()||o.title||'My archive').slice(0,24),slides:sl}}
 /* ---- the stages: start (one button), scan (a big folder: pick a moment), made (your photos, how you want it, the result) ---- */
 let STAGE='start',MODE='auto',SEL='auto',CUT=0,LASTO={},LINES=[];
-function stage(st){STAGE=st;$('.wrap').dataset.stage=st;$('#start').hidden=st!=='start';$('#scanbox').hidden=st!=='scan';$('#mine').hidden=st!=='made';$('#tabs').hidden=st!=='made';$('#badge').hidden=st!=='start';
+function stage(st){STAGE=st;$('.wrap').dataset.stage=st;$('#start').hidden=st!=='start';$('#scanbox').hidden=st!=='scan';$('#mine').hidden=st!=='made';$('#tabs').hidden=st!=='made'||PURE;$('#badge').hidden=st!=='start';
   if(st!=='made')tab('story')}
-function tab(t){TAB=t;const r=t==='reel';$('#phone').hidden=r;$('#reelstage').hidden=!r;$('#t-reel').setAttribute('aria-selected',String(r));$('#t-story').setAttribute('aria-selected',String(!r));
+function tab(t){if(PURE)t='reel';TAB=t;const r=t==='reel';$('#phone').hidden=r;$('#reelstage').hidden=!r;$('#t-reel').setAttribute('aria-selected',String(r));$('#t-story').setAttribute('aria-selected',String(!r));
   if(!r&&reeling)reeling.abort();
   $('#reelmake').hidden=$('#music').hidden=$('#reelstat').hidden=!r;$('#reelsave').hidden=!r||!REEL;$('#share').hidden=$('#video').hidden=r||!CANSAVE;$('#why').hidden=r;
   $('#reelai').hidden=!r||!aiOn();$('#ask').hidden=r||!aiOn();
@@ -746,10 +763,10 @@ function haveRow(){const th=$('#thumbs');th.innerHTML='';IMG.slice(0,5).forEach(
   $('#change-l').textContent=MINE?'Choose other photos':'Choose your own photos'}
 function selMode(m){SEL=m;document.querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.mode===m)));$('#p-mine').hidden=m!=='mine';$('#p-ai').hidden=m!=='ai'}
 /* photos are in: show them, make the story and the reel straight away (no AI), the reel waits for ▶ (sound needs a tap) */
-async function made(){stage('made');MODE='auto';CUT=0;TRACK='';TRACKCUT='';CUTSTYLE='story';TALE='';REELSPEC=null;selMode('auto');haveRow();resetReel();
+async function made(){stage('made');MODE='auto';CUT=0;TRACK='';TRACKCUT='';CUTSTYLE='story';TALE='';REELSPEC=null;selMode(PURE?'ai':'auto');haveRow();resetReel();
   busyOn(MINE?'Editing your photos…':'Editing the example photos…',.9);await paint();build(storyPlan(false));busyOff();
   tab('reel');window.scrollTo({top:0,behavior:'smooth'});
-  status(MINE?`${N} photos in. Press ▶ to play your reel, or ↻ Remix for a different cut.`:'');
+  status(MINE?`${N} photos in. Press ▶ to play your reel, or ↻ Remix for a different cut${PURE?', or ✨ to let Claude make it':''}.`:'');
   try{await makeReel()}catch(e){console.error(e);rov(null);rstat('Could not make the reel in this browser: '+(e&&e.message||e),true)}}
 async function useImages(out,o={}){LASTO=o;
   if(out.length<4){status('Need at least 4 photos that open here (JPEG, PNG or WebP; on a Windows laptop HEIC photos will not open).',true);return false}
@@ -764,7 +781,7 @@ async function recut(remix,play){if(!IMG.length||making||rbusy)return;if(reeling
   try{await makeReel();if(play){Film.unlock();await playReel()}}catch(e){console.error(e);rov(null);rstat('Could not make the reel in this browser: '+(e&&e.message||e),true)}}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#screen').append(d);setTimeout(()=>d.remove(),2700)}
 $('#remix').addEventListener('click',async()=>{if(!IMG.length||making||rbusy)return;Film.unlock();const play=TAB==='reel';const p=recut(true,false);await p;
-  toast(`Remix ${CUT}: ${REEL?`“${REEL.track.name}” (${Music.MOODS[REEL.mood].label}), `:''}new ${TAB==='reel'?'photo picks and look':'slides'}`);
+  toast(`Remix ${CUT}: ${REEL?`“${REEL.track.name}” (${Music.MOODS[REEL.mood].label}), `:''}new ${TAB==='reel'?(PURE?'photo picks and crops':'photo picks and look'):'slides'}`);
   status(`Remix ${CUT}. Story: ${story.slides.map(z=>z.layout).join(' · ')}.`);if(play&&REEL)await playReel()});
 document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',async()=>{const m=b.dataset.mode;selMode(m);
   if(m==='auto'&&MODE!=='auto'){MODE='auto';CUT=0;await recut(false,TAB==='reel')}
@@ -852,7 +869,7 @@ const askErr=e=>e&&e.name==='AbortError'?'Stopped.':e&&e.code==='rate_limited'?`
 /* the AI controls live only under "Let AI write it", and nothing is sent until one of its buttons is pressed */
 function aiOn(){return !!sample||!!(API&&API.base)}
 function showAI(){const on=aiOn();$('#toclaude').hidden=ON_CLAUDE||on;$('#byo').hidden=ON_CLAUDE||on;$('#api').hidden=ON_CLAUDE;
-  ask.querySelector('b').textContent=`✨ Let ${who()} direct the story`;$('#reelai').querySelector('b').textContent=`✨ Let ${who()} write the reel`;if(STAGE==='made')tab(TAB)}
+  ask.querySelector('b').textContent=`✨ Let ${who()} direct the story`;$('#reelai').querySelector('b').textContent=PURE?'✨ Let Claude make the reel':`✨ Let ${who()} write the reel`;if(STAGE==='made')tab(TAB)}
 (async()=>{sample=await cap('sample');
   if(sample){try{const l=await sample.limits();if(l&&!l.images)sample=null}catch(_){}}
   showAI()})();
@@ -891,7 +908,7 @@ function faceOf(n){const im=IMG[n-1];if(FACE.has(im))return FACE.get(im);const w
   FACE.set(im,f);return f}
 const dated=()=>MINE||ARCH[A].timeline!==false;   // the Jaisalmer set's dates are upload dates, not when the photos were taken
 const reelPhotos=()=>IMG.map((im,i)=>({w:im.width,h:im.height,focus:centreOf(i+1),face:faceOf(i+1),...stats(i+1),...(dated()&&META[i]?{t:META[i].t,day:META[i].day,hour:META[i].hour}:{})}));
-function reelCredit(){if(MINE)return 'Your own photos, edited on your device. Music synthesised in code.';const names=[...new Set(CREDITS.map(c=>c.author))];
+function reelCredit(){if(MINE)return PURE?'Your own photos, as they were taken. Music synthesised in code.':'Your own photos, edited on your device. Music synthesised in code.';const names=[...new Set(CREDITS.map(c=>c.author))];
   return names.length?`Photos: ${A==='apollo'?'NASA (public domain)':`Wikimedia Commons (CC BY / CC BY-SA): ${names.join(', ')}`}. Music synthesised in code.`:'Photos: the Kodak PhotoCD test images. Music synthesised in code.'}
 /* what the reel says: the model's story (Let AI write it), your lines (Tell it my story), or the automatic one (Just make it);
    an example set's first cut is its saved reel. CUT > 0 is a remix: different picks and look. */
@@ -913,7 +930,7 @@ function resetReel(){if(reeling)reeling.abort();REEL=null;REELSPEC=null;SEEKT=0;
   $('#reelc').getContext('2d').clearRect(0,0,1080,1920)}
 async function makeReel(){making=true;try{return await makeReel0()}finally{making=false}}
 async function makeReel0(){rov('Getting the photos ready…',.02);await paint();
-  const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit(),cut:CUTSTYLE});plan.image=n=>IMG[n-1];
+  const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit(),cut:CUTSTYLE,pure:PURE});plan.image=n=>IMG[n-1];
   const tr=trackNow(plan),mood=tr.style,key=`${tr.id}|${tr.bpm}|${plan.sections.join()}|${JSON.stringify(tr.tune||null)}`;
   if(!MUSIC[key])MUSIC[key]=await Music.score(plan.sections,{track:tr,onStep:(k,i,n)=>rov(`Writing “${tr.name}” (${Music.MOODS[mood].label.toLowerCase()}): ${STEP[k]||k}…`,.05+.65*i/n)});
   rov('Editing the photos…',.7);await paint();const R=await Film.prepare(plan,MUSIC[key],{onStep:(i,n)=>rov(`Editing the photos… ${i} of ${n}`,.7+.3*i/n)});
@@ -921,7 +938,7 @@ async function makeReel0(){rov('Getting the photos ready…',.02);await paint();
   rstat(`“${spec.title}”: ${Math.round(R.music.end)} s, cut to “${tr.name}” (${Music.MOODS[mood].label.toLowerCase()}). Press ▶ to play it.`);return REEL}
 /* which track: the one you chose, the one a remix moved to, the plan's own (a saved reel's style, or a tune the model wrote), or the best for the photos */
 function trackNow(plan){const id=TRACK||TRACKCUT;if(id&&Music.track(id))return Music.track(id);
-  if(plan.mood&&plan.tune)return {id:'model',name:`a tune ${who()==='Claude'?'Claude':'the model'} wrote`,style:plan.mood,bpm:Music.MOODS[plan.mood].bpm,tune:plan.tune};
+  if(plan.mood&&plan.tune)return {id:'model',name:`a tune ${who()==='Claude'?'Claude':'the model'} wrote`,style:plan.mood,bpm:plan.bpm||Music.MOODS[plan.mood].bpm,tune:plan.tune};
   if(plan.mood&&!MINE&&!CUT)return Music.firstOf(plan.mood);
   return Music.trackFor(reelPhotos(),0)}
 async function playReel(){const ctl=new AbortController();reeling=ctl;$('#reelmake').textContent='❚❚ Pause';$('#reelbig').hidden=true;if(SEEKT>=REEL.R.music.end-0.3)SEEKT=0;const from=SEEKT;rprog(from);
@@ -941,7 +958,7 @@ function markMood(){const cur=REEL&&REEL.track,style=TRACK?Music.track(TRACK).st
   Music.TRACKS.filter(t=>t.style===st).forEach(t=>{const b=document.createElement('button');b.type='button';b.dataset.t=t.id;b.textContent=t.name;b.title=t.about;b.setAttribute('aria-pressed',String(!!cur&&cur.id===t.id));tr.append(b)});
   tr.hidden=!tr.querySelector('button');
   document.querySelectorAll('#cuts button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===CUTSTYLE)));
-  const tl=$('#tales');tl.querySelectorAll('button').forEach(b=>b.remove());const now=REEL&&REEL.spec.tale;tl.hidden=MODE!=='auto';
+  const tl=$('#tales');tl.querySelectorAll('button').forEach(b=>b.remove());const now=REEL&&REEL.spec.tale;tl.hidden=PURE||MODE!=='auto';
   const dz=reelPhotos().filter(p=>p.t).length>=Math.max(3,N*.6);
   [...(dz?[['dates','Dates only']]:[]),...Object.entries(ReelPlan.TALES).map(([k,t])=>[k,t.name])].forEach(([k,n])=>{const b=document.createElement('button');b.type='button';b.dataset.w=k;b.textContent=n;b.setAttribute('aria-pressed',String(now===k));tl.append(b)})}
 async function remake(){if(!REEL)return;Film.unlock();await new Promise(r=>setTimeout(r,50));try{REEL=null;await makeReel();await playReel()}catch(e){console.error(e);rov(null);rstat('Could not make that here.',true)}}
@@ -953,7 +970,7 @@ $('#music').addEventListener('click',async e=>{const b=e.target.closest('button'
 markMood();
 $('#reelai').addEventListener('click',async()=>{if(rbusy){rbusy.abort();return}if(making)return;if(reeling)reeling.abort();Film.unlock();rbusy=new AbortController();const btn=$('#reelai'),lab=btn.querySelector('b').textContent;btn.querySelector('b').textContent='■ Stop';
   try{rov(`${who()==='Claude'?'Claude':'The model'} is looking at the photos… (this takes a minute)`);rstat('Writing the story for the reel.');await paint();const blob=await sheet(),place=placeName(),ls=IMG.map((_,i)=>labelOf(i+1)).filter(Boolean);
-    const t=await askModel(ReelPlan.prompt(N,{place,labels:new Set(ls).size>=3?`Each label also shows when the photo was taken (${ls[0]} … ${ls[ls.length-1]}).`:''}),{images:[blob],signal:rbusy.signal,onText:({text})=>{const k=(text.match(/"kind"/g)||[]).length,n=ReelPlan.sectionsFor(N).length;rov(`${who()==='Claude'?'Claude':'The model'} is writing the story… ${k} of ${n} parts`,.95*k/n)}});
+    const t=await askModel(ReelPlan.prompt(N,{pure:PURE,place,labels:new Set(ls).size>=3?`Each label also shows when the photo was taken (${ls[0]} … ${ls[ls.length-1]}).`:''}),{images:[blob],signal:rbusy.signal,onText:({text})=>{const k=(text.match(/"kind"/g)||[]).length,n=ReelPlan.sectionsFor(N).length;rov(`${who()==='Claude'?'Claude':'The model'} is writing the story… ${k} of ${n} parts`,.95*k/n)}});
     REELSPEC={imgs:IMG,spec:ReelPlan.fromSpec(jsonOf(t),N,{place})};MODE='ai';TRACK=TRACKCUT='';REEL=null;rbusy=null;btn.querySelector('b').textContent=lab;await makeReel();
     await playReel();rstat(`“${REEL.spec.title}”${REEL.spec.logline?': '+REEL.spec.logline:''}`)}
   catch(e){rov(null);if(REEL)$('#reelbig').hidden=false;rstat(askErr(e),true)}finally{rbusy=null;btn.querySelector('b').textContent=lab}});
@@ -973,6 +990,7 @@ $('#reelsave').addEventListener('click',async()=>{if(!REEL||reeling)return;const
 (async()=>{
   try{await Promise.all([document.fonts.load('100px Anton'),document.fonts.load('60px Caveat'),document.fonts.load('600 30px Inter')])}catch(_){}
   stage('start');await loadArchive(A);$('#load').hidden=true;raf=requestAnimationFrame(tick);
+  if(PURE)makeReel().catch(e=>{console.error(e);rov(null)});   // claude.ai opens on the example reel, its photos as they are
 })().catch(()=>{$('#load').textContent='The photos did not load. Reload the page.'});
 }
 </script>

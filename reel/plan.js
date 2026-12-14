@@ -27,6 +27,7 @@
     joy:     { con: 1.15, sat: 1.3, warm: 0.3, vig: 0.22 },
     night:   { con: 1.12, sat: 1.0, warm: -0.15, gamma: 1.12, shadows: [0, 0.015, 0.06], vig: 0.40 },
     soft:    { con: 1.04, sat: 1.05, warm: 0.15, lift: 0.03, vig: 0.30 },
+    orig:    { none: true, vig: 0 },   // the photo exactly as it is: no grade, no vignette (build's pure option)
   };
 
   // which sections a reel uses, by how many different photos it has (fewer photos, shorter reel)
@@ -231,8 +232,9 @@
   }
 
   // ---------------------------------------------------------------- the model writes the story
-  function prompt(n, { place = '', labels = '' } = {}) {
+  function prompt(n, { place = '', labels = '', pure = false } = {}) {
     const sections = sectionsFor(n);
+    if (pure) return promptPure(n, sections, { place, labels });
     return `You are writing and directing a short Instagram reel made from a photo archive. Attached is ONE contact sheet: ${n} photos, numbered in yellow.${place ? ` The owner says they are from: ${place.slice(0, 40)}.` : ''}${labels ? ` ${labels}` : ''}
 
 The reel is cut to music written in code, with a fixed arc: a tune keeps stopping on an unresolved note, as if something is missing; the search goes on through the middle; the music builds; ONE beat of silence; then the drop, where the tune finally carries on with the whole band (the payoff); then a quiet ending. Write ONE connected story that follows this arc: something wanted or missing at the start, a search, the payoff on the drop, a closing line. Each caption should lead into the next, so the photos feel connected. A little fiction is welcome (a narrator, a feeling, a small quest), but keep it believable for these photos: nothing the photos contradict, no names for people, no words put in the mouths of real people, no made-up facts about real events.
@@ -250,6 +252,32 @@ Degrees: 0 is the key note, 1 to 6 the scale steps above it, 7 the octave, negat
 Rules: pick the photos that suit each section; use a photo only once if you can. Captions: first person or close third person, at most 10 words each, plain and specific to what is in the photos; no hashtags or emoji. "word" is ONE big word shown on the drop (a place or the story's theme, max 12 letters). "title" is the story's title for the end card (2-5 words).
 Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"mood":"","key":"","scale":"","motif":[[0,1]],"resolve":[[0,1]]},"sections":[{"kind":"open","photos":[1],"captions":["",""]}]}`;
   }
+  /* the reel with original photos (the claude.ai version): no captions, no words over the photos, no colour edits. The model
+     picks the photos, their order and a crop for each, and writes the music; the page only moves a 9:16 window over each photo. */
+  function promptPure(n, sections, { place = '', labels = '' } = {}) {
+    return `You are directing a short Instagram reel made from a photo archive. Attached is ONE contact sheet: ${n} photos, numbered in yellow.${place ? ` The owner says they are from: ${place.slice(0, 40)}.` : ''}${labels ? ` ${labels}` : ''}
+
+The photos stay exactly as they are: no filters, no colour edits, no captions, no words over them. Tell the story only with which photos you pick, their order, how each one is cropped, and the music you write. The reel is a 9:16 vertical frame; the page moves that frame slowly over each photo (pans, push-ins, close-ups) on the beat of your music.
+
+The music has a fixed arc: a tune keeps stopping on an unresolved note, as if something is missing; the search goes on through the middle; the music builds; ONE beat of silence; then the drop, where the tune finally carries on with the whole band (the payoff); then a quiet ending. Order the photos so they follow that arc.
+
+The reel's sections, in this order (all of them, no others):
+${sections.map(k => `- ${k} (${LEN[k]} bars): ${ROLE[k].what.replace('; the big word is shown here, no captions', '').replace(/\. Its second caption is.*$/, '')}. Photos: ${ROLE[k].photos}.`).join('\n')}
+
+Crops, in "crops": for every photo you use, {"photo": number, "x": 0..1, "y": 0..1, "zoom": 1..2.5}. x and y are the centre of what matters in that photo (0,0 is its top left), measured on the photo itself; zoom is how tight its close-ups go (1 shows as much of the photo as a 9:16 frame can, 2 is twice as close). Put the centre on a face, a subject or the strongest shape, never on empty sky or the photo's edge unless that is the point. Use a low zoom for wide, busy or soft photos.
+
+Music, in "music":
+- "mood": folk (heritage, markets, villages, travel with a past), calm (family, nostalgia, nature, quiet moments, history), pop (friends, trips, parties, bright days), edm (sports, nightlife, festivals, big energy), lofi (evenings in, cafes, rainy days, city walks), acoustic (outdoors, road trips, family, small happy moments) or cinematic (mountains, big journeys, milestones, finish lines).
+- "bpm": the tempo, 72 to 130.
+- "key": a note name such as "D" or "F#"; "scale": major, minor, dorian, mixolydian, phrygian, harmonic minor or bhairav.
+- "motif": the tune, as [[degree, beats], ...] adding up to exactly 8 beats. It is the phrase that keeps stopping short, so it must NOT end on degree 0 or 7.
+- "resolve": the same tune finally finished, 12 beats, ending on degree 7. It plays on the drop: the obvious answer to the motif (start like it, then go home).
+- "home": the quiet ending, 8 beats, ending on degree 0 or 7.
+Degrees: 0 is the key note, 1 to 6 the scale steps above it, 7 the octave, negative numbers below. Beats: 0.25 to 4. Keep it singable: mostly steps, a few leaps, a clear rhythm.
+
+Rules: pick the photos that suit each section; use a photo only once if you can. "title" is the reel's title for the end card and the file name (2-5 words, nothing the photos do not show, no names for people).
+Reply with ONLY JSON: {"title":"","logline":"one sentence on how the photos are ordered","music":{"mood":"","bpm":100,"key":"","scale":"","motif":[[0,1]],"resolve":[[0,1]],"home":[[0,1]]},"sections":[{"kind":"open","photos":[1]}],"crops":[{"photo":1,"x":0.5,"y":0.5,"zoom":1.5}]}`;
+  }
   function fromSpec(j, n, { place = '' } = {}) {
     const want = sectionsFor(n), got = Array.isArray(j.sections) ? j.sections : [], str = (s, m) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, m);
     const sections = want.map(k => {
@@ -258,14 +286,19 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"m
     });
     if (sections.filter(s => s.photos.length).length < want.length - 1) throw new Error('the plan left out too many sections');
     const mu = j.music && typeof j.music === 'object' ? j.music : {}, M = window.Music;
-    const mood = M && M.MOODS[mu.mood] ? mu.mood : null, tune = mu.motif || mu.key || mu.scale ? { key: str(mu.key, 3), scale: str(mu.scale, 20).toLowerCase(), motif: mu.motif, resolve: mu.resolve } : null;
-    return { title: str(j.title, 40) || 'A Story', word: str(j.word, 14).toUpperCase() || (place || 'THIS').toUpperCase(), place, logline: str(j.logline, 200), mood, tune, sections };
+    const mood = M && M.MOODS[mu.mood] ? mu.mood : null, tune = mu.motif || mu.key || mu.scale ? { key: str(mu.key, 3), scale: str(mu.scale, 20).toLowerCase(), motif: mu.motif, resolve: mu.resolve, home: mu.home } : null;
+    const bpm = isFinite(+mu.bpm) && +mu.bpm > 0 ? Math.round(clamp(+mu.bpm, 70, 132)) : null;
+    // the model's crops: the centre of what matters in each photo and how close its close-ups go
+    const crops = {}; for (const c of Array.isArray(j.crops) ? j.crops : []) { const p = Number(c && c.photo);
+      if (Number.isInteger(p) && p >= 1 && p <= n && isFinite(+c.x) && isFinite(+c.y)) crops[p] = { x: clamp(+c.x, 0, 1), y: clamp(+c.y, 0, 1), zoom: clamp(+c.zoom || 1.6, 1, 2.8) } }
+    return { title: str(j.title, 40) || 'A Story', word: str(j.word, 14).toUpperCase() || (place || 'THIS').toUpperCase(), place, logline: str(j.logline, 200), mood, tune, bpm, crops, model: true, sections };
   }
 
   // ---------------------------------------------------------------- spec -> shots and captions on the beat
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   function zmax(p) { const ch = p.w / p.h > 9 / 16 ? p.h : p.w * 16 / 9; return clamp(ch / 720, 1.05, 2.8) }   // don't zoom past the photo's resolution
-  function moves(p, kind, k) {   // camera moves: wide (pan or push), close, closer, tilt, slow push-in
+  function moves(p, kind, k, crop) {   // camera moves: wide (pan or push), close, closer, tilt, slow push-in
+    if (crop) return cropMoves(p, kind, k, crop);
     const [fx, fy] = (kind === 'close' || kind === 'closer') && p.face ? p.face : p.focus || [0.5, 0.5], zm = zmax(p), z = v => Math.min(zm, v), land = asp(p) > 1.2;   // close-ups go to a face if there is one
     if (kind === 'wide') return land ? (k % 2 ? [[clamp(fx + 0.14, 0, 1), fy, 1], [clamp(fx - 0.14, 0, 1), fy, 1]] : [[clamp(fx - 0.14, 0, 1), fy, 1], [clamp(fx + 0.14, 0, 1), fy, 1]])
       : [[fx, fy, 1], [fx, fy - 0.03, z(1.15)]];
@@ -273,6 +306,15 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"m
     if (kind === 'closer') return [[fx, fy - 0.03, z(2.4)], [fx, fy - 0.05, z(2.9)]];
     if (kind === 'tilt') { const t = z(1.6); return [[fx, 0.75, t], [fx, 0.35, t]] }
     return [[0.5, 0.5, 1], [fx, fy, z(1.45)]];   // push
+  }
+  // the same moves around a crop a model chose: its centre, and its zoom for the close-ups (wide shots stay near the whole frame)
+  function cropMoves(p, kind, k, { x, y, zoom }) {
+    const zm = zmax(p), z = v => Math.max(1, Math.min(zm, v)), Z = z(zoom), land = asp(p) > 1.2;
+    if (kind === 'wide') return land ? (k % 2 ? [[clamp(x + 0.12, 0, 1), y, 1], [clamp(x - 0.04, 0, 1), y, z(1.08)]] : [[clamp(x - 0.12, 0, 1), y, 1], [clamp(x + 0.04, 0, 1), y, z(1.08)]]) : [[x, y, 1], [x, y, z(Math.min(1.2, Z))]];
+    if (kind === 'close') return [[x, y, z(Z * 0.9)], [x, y, Z]];
+    if (kind === 'closer') return [[x, y, Z], [x, y, z(Z * 1.2)]];
+    if (kind === 'tilt') { const t = z(Math.min(1.6, Z)); return [[x, clamp(y + 0.25, 0, 1), t], [x, clamp(y - 0.1, 0, 1), t]] }
+    return [[0.5, 0.5, 1], [x, y, Z]];   // push
   }
   // shots in each section: [bar offset, which of the section's photos, camera move]
   const SHOTS = {
@@ -303,7 +345,9 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"m
     for (let o = 0, j = 0; o < bars - 1e-9; o += step, j++) out.push([o, j, cut === 'slow' ? (j % 2 ? 'wide' : 'push') : (j % 3 === 2 ? 'close' : 'wide')]);
     return out;
   }
-  function build(spec, photos, { credit = '', cut = 'story' } = {}) {
+  /* pure: the photos as they are (the claude.ai version): no grades, vignettes or flashes, no captions or big word,
+     and a plain end card with the title and the credits */
+  function build(spec, photos, { credit = '', cut = 'story', pure = false } = {}) {
     const lay = window.Folk.layout(spec.sections.map(s => typeof s === 'string' ? s : s.kind)), total = lay.reduce((a, s) => a + s.bars, 0);
     const kinds = lay.map(s => s.kind), endAt = total - 2, bar = (b, beat) => [Math.floor(b + 1e-9), beat + (b - Math.floor(b + 1e-9)) * 4];
     let shots, captions;
@@ -315,7 +359,7 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"m
       lay.forEach((L, i) => {
         const s = spec.sections[i], ph = s.photos.length ? s.photos : [1 + (i % photos.length)];
         for (const [off, j, mv] of cutShots(L.kind, L.bars, cut)) {
-          const p = cut === 'beat' && L.kind !== 'build' ? pool[k++ % pool.length] : ph[j % ph.length], info = photos[p - 1], [c0, c1] = moves(info, mv, shots.length);
+          const p = cut === 'beat' && L.kind !== 'build' ? pool[k++ % pool.length] : ph[j % ph.length], info = photos[p - 1], [c0, c1] = moves(info, mv, shots.length, spec.crops && spec.crops[p]);
           const g0 = L.kind === 'night' ? (info.mean < 95 ? 'night' : 'dawn') : GRADE_OF[L.kind];
           const grade = spec.look === 'soft' && L.kind !== 'night' ? (L.kind === 'drop' || L.kind === 'build' ? 'sunset' : 'soft') : spec.look === 'bold' && L.kind !== 'night' ? (L.kind === 'build' ? 'sunset' : 'joy') : g0;
           shots.push({ at: bar(L.bar + off, 0), p, c0, c1, grade });
@@ -326,6 +370,12 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"m
     }
     const drop = lay.find(s => s.kind === 'drop'), last = shots[shots.length - 1];
     const used = new Set(shots.map(s => s.p)).size;
+    if (pure) return {
+      sections: kinds, mood: spec.mood || null, tune: spec.tune || null, bpm: spec.bpm || null, grades: GRADES, pure: true, captions: [], title: null,
+      shots: shots.map(s => ({ ...s, grade: 'orig' })),
+      end: { at: endAt, plain: true, bg: { p: last.p, grade: 'orig', c: [0.5, 0.5, 1] }, title: spec.title.toUpperCase(),
+             sub: `${used} real photos, not edited.${spec.model ? ' Claude chose them, their order and their crops.' : ''} The music was made in your browser.`, credit },
+    };
     return {
       sections: kinds, mood: spec.mood || null, tune: spec.tune || null, grades: GRADES, shots, captions,
       title: drop ? { from: [drop.bar, 0.02], to: [drop.bar + 1, 0], text: spec.word } : null,

@@ -65,7 +65,7 @@
     for (const s of need) if (!imgs[s.p]) imgs[s.p] = plan.image ? plan.image(s.p) : await load(plan.photo(s.p));
     const keys = [...new Set(need.map(s => s.p + '|' + s.grade))];
     for (let i = 0; i < keys.length; i++) {
-      const [p, g] = keys[i].split('|'); src[keys[i]] = grade(imgs[p], plan.grades[g]);
+      const [p, g] = keys[i].split('|'); src[keys[i]] = plan.grades[g] && plan.grades[g].none ? imgs[p] : grade(imgs[p], plan.grades[g]);   // 'none': the photo as it is
       if (onStep) { onStep(i + 1, keys.length); await paint() }
     }
     const shots = plan.shots.map(s => ({ ...s, a: at(...s.at), src: src[s.p + '|' + s.grade], vig: plan.grades[s.grade].vig || 0 }));
@@ -73,16 +73,17 @@
     const caps = plan.captions.map(c => ({ a: at(...c.from), b: at(...c.to), text: c.text }));
     const ttl = plan.title && { a: at(...plan.title.from), b: at(...plan.title.to), text: plan.title.text };
     // end card: the background photo blurred and darkened, title, subtitle, credits
-    const e = plan.end, eb = src[e.bg.p + '|' + e.bg.grade], card = mk(W, H), cx = card.getContext('2d'), [sx, sy, sw, sh] = cam(eb, ...e.bg.c);
-    const small = mk(W / 12, H / 12), sx2 = small.getContext('2d'); sx2.imageSmoothingQuality = 'high'; sx2.drawImage(eb, sx, sy, sw, sh, 0, 0, small.width, small.height);
-    cx.imageSmoothingQuality = 'high'; cx.drawImage(small, 0, 0, W, H); cx.fillStyle = 'rgba(0,0,0,0.72)'; cx.fillRect(0, 0, W, H);
+    const e = plan.end, eb = src[e.bg.p + '|' + e.bg.grade], card = mk(W, H), cx = card.getContext('2d');
+    if (e.plain) { cx.fillStyle = '#0b0b0b'; cx.fillRect(0, 0, W, H) }   // no photo behind the words: the photos are never blurred or darkened
+    else { const [sx, sy, sw, sh] = cam(eb, ...e.bg.c), small = mk(W / 12, H / 12), sx2 = small.getContext('2d'); sx2.imageSmoothingQuality = 'high'; sx2.drawImage(eb, sx, sy, sw, sh, 0, 0, small.width, small.height);
+      cx.imageSmoothingQuality = 'high'; cx.drawImage(small, 0, 0, W, H); cx.fillStyle = 'rgba(0,0,0,0.72)'; cx.fillRect(0, 0, W, H) }
     let ts = 150; const tf = () => `${ts}px Anton, Impact, sans-serif`; cx.font = tf();
     while (cx.measureText(e.title).width > W * 0.86 && ts > 100) { ts -= 6; cx.font = tf() }   // one line if it can be
     const tl = wrap(cx, e.title, W * 0.86), extra = (tl.length - 1) * ts * 1.22;                // else the lines below move down
     text(cx, tl, cx.font, ts, 720 - extra / 4, 'rgb(255,236,200)');
     cx.font = 'italic 400 46px Lora, Georgia, serif'; const sl = wrap(cx, e.sub, W * 0.84); text(cx, sl, cx.font, 46, 880 + extra * 0.75 + (sl.length - 1) * 28, 'rgb(240,230,215)');
     cx.font = '400 28px Inter, sans-serif'; const cl = wrap(cx, e.credit, W * 0.86); text(cx, cl, cx.font, 28 * 1.1, 1060 + extra * 0.75 + (sl.length - 1) * 56 + cl.length * 17, '#d0c8bc', false);
-    return { shots, caps, ttl, card, endAt, vig: vignette(), music };
+    return { shots, caps, ttl, card, endAt, vig: vignette(), music, flash: !plan.pure };
   }
 
   function shotFrame(x, s, t) {
@@ -101,7 +102,7 @@
     } else { shotFrame(x, s, t); vigOf(s) }
     if (music.gate && tc >= music.gate[0] && tc < music.gate[1]) { x.fillStyle = '#000'; x.fillRect(0, 0, W, H) }   // the silent beat: black
     x.globalCompositeOperation = 'lighter';
-    for (const [tf, amt] of music.hits) { const d = tc - tf; if (d >= 0 && d < 0.14) { const v = Math.round(amt * (1 - Math.max(0, t - tf) / 0.14)); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(0, 0, W, H) } }
+    if (R.flash !== false) for (const [tf, amt] of music.hits) { const d = tc - tf; if (d >= 0 && d < 0.14) { const v = Math.round(amt * (1 - Math.max(0, t - tf) / 0.14)); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(0, 0, W, H) } }
     x.globalCompositeOperation = 'source-over';
     for (const c of caps) if (t >= c.a && t < c.b) {
       const o = Math.min(1, (t - c.a) / 0.25, (c.b - t) / 0.25); x.globalAlpha = o;
