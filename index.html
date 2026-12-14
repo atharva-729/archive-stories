@@ -60,7 +60,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .chips .e{background:#ee2a7b1f;border-color:#ee2a7b66}
 .samp{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}.samp button{border:0;border-radius:0;min-height:42px;padding:0 14px;font-weight:500}.samp button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .cred{font-size:13.5px;color:var(--mute);margin-top:8px}.cred summary{cursor:pointer}.cred ol{padding-left:24px;columns:2 240px;margin:8px 0}.cred a{color:inherit}
-#moments{margin-top:18px}
+#moments{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}.mhd h2{font:400 22px/1.1 Anton,Impact,sans-serif!important;color:var(--ink)!important;letter-spacing:.01em}.mhd .mlead{font-size:14px!important;color:var(--ink)!important}
 .mhd h2{font:600 13px Inter;color:var(--mute);margin:0 0 2px}.mhd p{font-size:13px;color:var(--mute);margin:0 0 10px}
 .mrow{display:flex;gap:10px;overflow-x:auto;padding:3px 3px 8px}
 .mcard{flex:0 0 210px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;padding:8px 8px 10px;border-radius:14px;height:auto;font-weight:400}
@@ -199,7 +199,6 @@ a.act{border:1px solid var(--line);background:var(--card)}.act b{font:600 15px I
     </section>
     <section id="scanbox" hidden aria-label="Moments in your folder">
       <p class="back"><label class="relabel">← Choose other photos<input id="files3" type="file" accept="image/jpeg,image/png,image/webp" multiple></label> <label class="folder">or another folder<input id="folder3" type="file" webkitdirectory multiple></label></p>
-      <section id="moments"></section>
     </section>
     <section id="mine" hidden aria-labelledby="have-t">
       <div class="card">
@@ -249,6 +248,7 @@ a.act{border:1px solid var(--line);background:var(--card)}.act b{font:600 15px I
         <div class="moods" id="cuts" role="group" aria-label="How it is cut"><span class="ml">Cut</span></div>
       </div>
       <p id="reelstat" class="rs" aria-live="polite"></p>
+      <section id="moments" hidden></section>
       <details class="why" id="why" hidden><summary>Why each slide looks the way it does</summary>
         <div class="note" aria-live="polite">
           <h2 id="nn">Slide 1</h2>
@@ -752,6 +752,7 @@ async function made(){stage('made');MODE='auto';CUT=0;TRACK='';TRACKCUT='';CUTST
   try{await makeReel()}catch(e){console.error(e);rov(null);rstat('Could not make the reel in this browser: '+(e&&e.message||e),true)}}
 async function useImages(out,o={}){LASTO=o;
   if(out.length<4){status('Need at least 4 photos that open here (JPEG, PNG or WebP; on a Windows laptop HEIC photos will not open).',true);return false}
+  if(!o.fromScan)$('#moments').hidden=true;
   IMG=out;N=out.length;MASK={};MASKED={};MINE=true;setMeta(o.meta||[]);FOCUS={};credits();$('#place').value='';LINES=[];$('#lines').value='';
   tiles();if(o.tiles)TILE=TILE.concat(o.tiles.map(tileOf));await made();return true}
 /* remake what is showing, in the current mode; remix: a new cut (new photo picks and look, new music unless you chose one) */

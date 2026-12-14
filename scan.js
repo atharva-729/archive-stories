@@ -239,8 +239,8 @@ const tn = (p, cls = '') => { const i = document.createElement('img'); i.src = t
 function render(stats) {
   const box = $('#moments'); box.hidden = false; box.innerHTML = '';
   const h = document.createElement('div'); h.className = 'mhd';
-  h.innerHTML = `<h2>Moments in this folder</h2><p></p>`;
-  h.querySelector('p').textContent = stats; box.append(h);
+  h.innerHTML = `<h2>Other sets from this folder</h2><p class="mlead">Each could be a reel of its own. Tap one to switch to it.</p><p></p>`;
+  h.querySelector('p:last-child').textContent = stats; box.append(h);
   if (!window.AS_ON_CLAUDE && !MOMENTS.some(m => m.ml)) {
     const lk = document.createElement('div'); lk.className = 'mlook';
     const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Look closer (optional)';
@@ -254,7 +254,7 @@ function render(stats) {
     const t = document.createElement('b'); t.textContent = m.title;
     const s = document.createElement('small'); s.textContent = `${m.when} · ${m.items.length} photos${m.km != null && m.km > 40 ? ` · ~${m.km.toLocaleString()} km from home` : ''}`;
     const s2 = document.createElement('small'); s2.textContent = `${m.picks.length} picked · ${m.skipped.length} skipped${m.tags ? ' · ' + m.tags.map(t => '#' + t).join(' ') : ''}${m.ml ? '' : ' · quick picks'}`;
-    c.append(strip, t, s, s2); c.addEventListener('click', () => open(k)); row.append(c);
+    c.append(strip, t, s, s2); c.addEventListener('click', () => { if (OPEN === k && window.AS.photoCount && c.dataset.used) return; open(k); document.querySelectorAll('.mcard').forEach(x => delete x.dataset.used); c.dataset.used = '1'; story(m) }); row.append(c);
   });
   const det = document.createElement('div'); det.id = 'mdet'; box.append(det);
 }
@@ -286,7 +286,7 @@ async function story(m) {
   const tiles = [];
   for (const p of m.items.length > 600 ? m.items.filter((_, i) => i % Math.ceil(m.items.length / 600) === 0) : m.items) if (p.thumb) { try { tiles.push(await createImageBitmap(p.thumb)) } catch (_) {} }
   const word = m.word || (m.kind === 'trip' ? 'AWAY' : m.kind === 'everyday' || m.kind === 'all' ? 'LATELY' : 'THAT DAY');
-  AS.useImages(imgs, m.kind === 'all' ? { meta, tiles, tileCount: m.items.length } : { meta, title: `${m.title}, ${fmtD(m.start, { month: 'short', year: 'numeric' })}`, word, tiles, tileCount: m.items.length, moment: m.title });
+  AS.useImages(imgs, m.kind === 'all' ? { meta, tiles, tileCount: m.items.length, fromScan: true } : { fromScan: true, meta, title: `${m.title}, ${fmtD(m.start, { month: 'short', year: 'numeric' })}`, word, tiles, tileCount: m.items.length, moment: m.title });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -314,8 +314,9 @@ async function run(fileList) {
   const sk = {}; LIB.forEach(p => { if (p.skip) sk[p.skip] = (sk[p.skip] || 0) + 1 });
   const stats = `${FILES.length.toLocaleString()} files scanned in ${((t1 - t0) / 1000).toFixed(1)} s, grouped in ${Math.round(t2 - t1)} ms. ` +
     `${MOMENTS.length} moments. Set aside: ${Object.entries(sk).map(([k, v]) => `${v} ${k}`).join(', ') || 'nothing'}.`;
-  STATS = stats; OPEN = 0; if (MOMENTS.length && AS.stage) AS.stage('scan'); render(stats); if (MOMENTS.length) open(0);
-  AS.status(`Found ${MOMENTS.length - 1} moment${MOMENTS.length === 2 ? '' : 's'} in ${FILES.length.toLocaleString()} files, plus the whole folder. Pick one to see what was chosen and why.`);
+  STATS = stats; OPEN = 0; render(stats); if (MOMENTS.length) open(0);
+  // straight in with the best set; the others wait below the reel
+  if (MOMENTS.length) { await story(MOMENTS[0]); AS.status(`Started with “${MOMENTS[0].title}”. ${MOMENTS.length - 1} other set${MOMENTS.length === 2 ? '' : 's'} from this folder ${MOMENTS.length === 2 ? 'is' : 'are'} below the reel: tap one to switch.`) }
   window.__scan = { LIB, MOMENTS, ms: { scan: t1 - t0, group: t2 - t1 } };   // for tests
   return MOMENTS.length;
 }
