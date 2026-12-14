@@ -143,6 +143,40 @@
     build: [() => 'And right at the end of the day…', () => 'there it was.'],
     night: [() => 'That was the picture in my head.', p => p ? `Thank you, ${p}.` : 'Now it’s here too.'],
   };
+  /* more short stories for any photos (no AI): each fills the same caption slots (open 2, walk 1, bazaar 1, fort 1, still 1,
+     sand 2, build 2, night 2; the drop has its big word). Lightly made up; the end card says so. p is the place, if given. */
+  const TALES = {
+    search: { name: 'The search', title: p => p ? `Finding ${p}` : 'The Picture in My Head', word: 'THERE IT IS', caps: TEMPLATE },
+    postcard: { name: 'Postcard', title: p => p ? `Greetings from ${p}` : 'Wish You Were Here', word: 'GREETINGS', caps: {
+      open: [p => p ? `Dear you, greetings from ${p}.` : 'Dear you,', () => 'I wish you could see this.'], walk: [() => 'The mornings start slow here.'],
+      bazaar: [() => 'Everything is louder than at home.'], fort: [() => 'I keep finding little things to show you.'], still: [() => 'This one made me think of you.'],
+      sand: [() => 'I went a little further…', () => '…to find the best view.'], build: [() => 'Saving the best for last…', () => 'here it is.'], night: [() => 'Wish you were here.', () => 'Love, me.'] } },
+    countdown: { name: 'Countdown', title: () => 'Things I Didn’t Plan For', word: 'THIS ONE', caps: {   // n: the item's number, counted over the slots this reel has
+      open: [() => 'Things I didn’t plan for.', () => 'In order.'], walk: [(p, n) => `${n}. The early start.`], bazaar: [(p, n) => `${n}. The noise and the colour.`],
+      fort: [(p, n) => `${n}. Details nobody else noticed.`], still: [(p, n) => `${n}. A minute to myself.`], sand: [(p, n) => `${n}. The long way round…`, () => '…worth it.'],
+      build: [(p, n) => `${n}. The light.`, (p, n) => `${n}. This.`], night: [(p, n) => `${n}. Wanting to do it all again.`, () => 'Same time next year?'] } },
+    future: { name: 'Note to future me', title: () => 'Note to Future Me', word: 'REMEMBER', caps: {
+      open: [() => 'Note to future me:', () => 'remember this one.'], walk: [() => 'Remember how quietly it started.'], bazaar: [() => 'Remember the noise and the crowd.'],
+      fort: [() => 'Remember to look closer.'], still: [() => 'Remember to stop sometimes.'], sand: [() => 'Remember going further…', () => '…even when you were tired.'],
+      build: [() => 'And remember this moment…', () => 'exactly like this.'], night: [() => 'You were happy here.', p => p ? `Come back to ${p}.` : 'Come back.'] } },
+    little: { name: 'The little things', title: () => 'The Little Things', word: 'LITTLE THINGS', caps: {
+      open: [() => 'It’s never the big moments.', () => 'It’s the little things.'], walk: [() => 'Slow starts.'], bazaar: [() => 'Too many snacks.'], fort: [() => 'The bits in between.'],
+      still: [() => 'Quiet, for a second.'], sand: [() => 'Wandering off…', () => '…on purpose.'], build: [() => 'And then, out of nowhere…', () => 'the best part.'],
+      night: [() => 'The little things.', () => 'That’s the whole story.'] } },
+    pov: { name: 'POV', title: () => 'POV: Just a Quick Trip', word: 'NO NOTES', caps: {
+      open: [() => 'POV: you said', () => '“just a quick one”.'], walk: [() => 'At first: very calm. Very normal.'], bazaar: [() => 'Then: chaos.'], fort: [() => 'Main character moment.'],
+      still: [() => 'Pretending to be deep.'], sand: [() => 'Got slightly lost…', () => '…found something better.'], build: [() => 'Then this happened.', () => 'No notes.'],
+      night: [() => 'A quick one, they said.', () => 'Already planning the next.'] } },
+    trailer: { name: 'Trailer', title: p => p ? `${p}: The Reel` : 'Coming Soon', word: 'NOW SHOWING', caps: {
+      open: [() => 'In a world of camera rolls…', () => 'one set of photos…'], walk: [() => '…set out on a journey.'], bazaar: [() => 'There would be crowds.'], fort: [() => 'There would be details.'],
+      still: [() => 'There would be silence.'], sand: [() => 'And just when it seemed over…', () => '…'], build: [() => 'it was only the beginning.', () => 'Coming soon.'],
+      night: [p => p ? `${p}.` : 'The reel.', () => 'Now showing.'] } },
+    thanks: { name: 'Thank you', title: p => p ? `Thank You, ${p}` : 'A Thank You Note', word: 'THANK YOU', caps: {
+      open: [p => p ? `Thank you, ${p}.` : 'A thank you note.', () => 'For all of this.'], walk: [() => 'For the slow start.'], bazaar: [() => 'For the noise and the colour.'],
+      fort: [() => 'For the things we almost missed.'], still: [() => 'For a quiet minute.'], sand: [() => 'For the long way round…', () => '…and the view at the end.'],
+      build: [() => 'For the best part…', () => 'right here.'], night: [() => 'For all of it.', () => 'Thank you.'] } },
+  };
+  const TALE_ORDER = Object.keys(TALES);
   // dates, for captions that only say what the photos' own dates show
   const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const dayOf = p => p.day || (p.t ? new Date(p.t).toISOString().slice(0, 10) : null);
@@ -154,7 +188,8 @@
      - lines: the viewer's own words, spread over the caption slots in order
      - otherwise: the short story template above (the end card says it is partly made up)
      seed: 0 for the first cut; Remix passes 1, 2, 3… for different photo picks and a different look. */
-  function auto(photos, { place = '', title = '', word = '', lines = null, seed = 0 } = {}) {
+  // tale: 'dates', one of TALES, or '' (dated photos start on their dates; Remix moves on through the stories)
+  function auto(photos, { place = '', title = '', word = '', lines = null, seed = 0, tale = '' } = {}) {
     const n = photos.length, sections = sectionsFor(n), by = assign(photos, sections, seed), P = place.trim(), T = title.trim();
     let secs = sections.map(k => ({ kind: k, photos: by[k] }));
     const days = [...new Set(photos.map(dayOf).filter(Boolean))].sort(), dated = photos.filter(p => p.t).length >= Math.max(3, n * 0.6);
@@ -171,7 +206,8 @@
       return { title: P || T || 'My story', word: (P || word || 'THIS ONE').toUpperCase().slice(0, 14), place: P, mood, look, sections: secs,
                sub: `Told with {n} of your photos, in your own words. The music was made in your browser.` };
     }
-    if (dated && days.length) {
+    const useDates = dated && days.length && (tale === 'dates' || (!tale && !seed));
+    if (useDates) {
       const first = dparts(days[0]), last = dparts(days[days.length - 1]), span = Math.round((last.ms - first.ms) / 864e5) + 1;
       const label = p => { const d = dayOf(p); if (!d) return ''; const q = dparts(d);
         return days.length < 2 ? partOf(p.hour) : span <= 14 ? `Day ${Math.round((q.ms - first.ms) / 864e5) + 1} · ${q.wd}` : `${q.short}${first.y !== last.y ? ' ' + q.y : ''}` };
@@ -184,12 +220,13 @@
         const lb = label(photos[s.photos[0] - 1]); if (lb && lb !== shown) { s.captions[0] = lb; shown = lb }
         if (s.kind === 'night') s.captions[1] = `${n} photos${days.length > 1 ? `, ${span} days` : ''}.`;
       });
-      return { title: name || (days.length > 1 ? `${first.short}${first.y !== last.y ? ' ' + first.y : ''} – ${last.short} ${last.y}` : full), word: (P || word || (days.length > 1 ? `${span} DAYS` : 'THAT DAY')).toUpperCase().slice(0, 14),
+      return { tale: 'dates', title: name || (days.length > 1 ? `${first.short}${first.y !== last.y ? ' ' + first.y : ''} – ${last.short} ${last.y}` : full), word: (P || word || (days.length > 1 ? `${span} DAYS` : 'THAT DAY')).toUpperCase().slice(0, 14),
                place: P, mood, look, sections: secs, sub: `Told with {n} of your photos, in the order they were taken. The music was made in your browser.` };
     }
+    const id = TALES[tale] ? tale : TALE_ORDER[((dated ? seed - 1 : seed) % TALE_ORDER.length + TALE_ORDER.length) % TALE_ORDER.length], tl = TALES[id];
     return {
-      title: P ? `Finding ${P}` : T || 'The Picture in My Head', word: (P || word || 'THERE IT IS').toUpperCase().slice(0, 14), place: P, mood, look,
-      sections: secs.map(s => ({ ...s, captions: (TEMPLATE[s.kind] || []).map(f => f(P)) })),
+      tale: id, title: tl.title(P) || T, word: (P && id === 'search' ? P : tl.word).toUpperCase().slice(0, 14), place: P, mood, look,
+      sections: (() => { let n = 0; return secs.map(s => ({ ...s, captions: (tl.caps[s.kind] || []).map(f => f(P, f.length > 1 ? ++n : n)) })) })(),
     };
   }
 
@@ -297,5 +334,5 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"m
     };
   }
 
-  window.ReelPlan = { CUTS, GRADES, JAISALMER, APOLLO, ROLE, sectionsFor, assign, auto, prompt, fromSpec, build };
+  window.ReelPlan = { CUTS, TALES, GRADES, JAISALMER, APOLLO, ROLE, sectionsFor, assign, auto, prompt, fromSpec, build };
 })();

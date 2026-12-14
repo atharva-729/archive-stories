@@ -246,6 +246,7 @@ a.act{border:1px solid var(--line);background:var(--card)}.act b{font:600 15px I
         <div class="moods" id="moods" role="group" aria-label="Music style"><span class="ml">Music</span><button type="button" data-m="" aria-pressed="true">Auto</button></div>
         <div class="moods tracks" id="tracks" role="group" aria-label="Track"><span class="ml">Track</span></div>
         <div class="moods" id="cuts" role="group" aria-label="How it is cut"><span class="ml">Cut</span></div>
+        <div class="moods" id="tales" role="group" aria-label="The words"><span class="ml">Words</span></div>
       </div>
       <p id="reelstat" class="rs" aria-live="polite"></p>
       <section id="moments" hidden></section>
@@ -745,7 +746,7 @@ function haveRow(){const th=$('#thumbs');th.innerHTML='';IMG.slice(0,5).forEach(
   $('#change-l').textContent=MINE?'Choose other photos':'Choose your own photos'}
 function selMode(m){SEL=m;document.querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.mode===m)));$('#p-mine').hidden=m!=='mine';$('#p-ai').hidden=m!=='ai'}
 /* photos are in: show them, make the story and the reel straight away (no AI), the reel waits for ▶ (sound needs a tap) */
-async function made(){stage('made');MODE='auto';CUT=0;TRACK='';TRACKCUT='';CUTSTYLE='story';REELSPEC=null;selMode('auto');haveRow();resetReel();
+async function made(){stage('made');MODE='auto';CUT=0;TRACK='';TRACKCUT='';CUTSTYLE='story';TALE='';REELSPEC=null;selMode('auto');haveRow();resetReel();
   busyOn(MINE?'Editing your photos…':'Editing the example photos…',.9);await paint();build(storyPlan(false));busyOff();
   tab('reel');window.scrollTo({top:0,behavior:'smooth'});
   status(MINE?`${N} photos in. Press ▶ to play your reel, or ↻ Remix for a different cut.`:'');
@@ -880,7 +881,7 @@ ask.addEventListener('click',async()=>{if(busy){busy.abort();return}busy=new Abo
 
 /* ---- the reel: the photos as a short story cut to music, made in the browser (reel/synth.js, folk.js, film.js, plan.js) ---- */
 const rstat=(t,e)=>{const s=$('#reelstat');s.textContent=t;s.className='rs'+(e?' err':'')};
-let REEL=null,REELSPEC=null,reeling=null,rbusy=null,TRACK='',TRACKCUT='',CUTSTYLE='story';const MUSIC={};   // TRACK: the track you chose ('' = picked for you); TRACKCUT: the one a remix moved to
+let REEL=null,REELSPEC=null,reeling=null,rbusy=null,TRACK='',TRACKCUT='',CUTSTYLE='story',TALE='';const MUSIC={};   // TRACK: the track you chose ('' = picked for you); TRACKCUT: the one a remix moved to
 /* where a face probably is: the top part of the skin-coloured pixels (heads sit above hands and arms); null if too little skin */
 const FACE=new WeakMap();
 function faceOf(n){const im=IMG[n-1];if(FACE.has(im))return FACE.get(im);const w=96,h=Math.max(8,Math.round(96*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
@@ -895,8 +896,8 @@ function reelCredit(){if(MINE)return 'Your own photos, edited on your device. Mu
 /* what the reel says: the model's story (Let AI write it), your lines (Tell it my story), or the automatic one (Just make it);
    an example set's first cut is its saved reel. CUT > 0 is a remix: different picks and look. */
 function reelSpec(){if(MODE==='ai'&&REELSPEC&&REELSPEC.imgs===IMG)return REELSPEC.spec;
-  if(!MINE&&!CUT&&MODE==='auto'&&!$('#place').value.trim()){if(A==='jaisalmer'&&CUTSTYLE==='story')return ReelPlan.JAISALMER;if(A==='apollo')return ReelPlan.APOLLO}
-  return ReelPlan.auto(reelPhotos(),{place:placeName(),title:MINE?(LASTO.title||''):'',word:MINE?(LASTO.word||''):'',lines:MODE==='mine'?LINES:null,seed:CUT})}
+  if(!MINE&&!CUT&&!TALE&&MODE==='auto'&&!$('#place').value.trim()){if(A==='jaisalmer'&&CUTSTYLE==='story')return ReelPlan.JAISALMER;if(A==='apollo')return ReelPlan.APOLLO}
+  return ReelPlan.auto(reelPhotos(),{place:placeName(),title:MINE?(LASTO.title||''):'',word:MINE?(LASTO.word||''):'',lines:MODE==='mine'?LINES:null,seed:CUT,tale:TALE})}
 let making=false;
 const STEP={tanpura:'the beat',open:'the opening',walk:'setting out',bazaar:'the busy part',fort:'the echoes',still:'a quiet moment',sand:'the wind',build:'the build-up',drop:'the drop',night:'the ending',reverb:'the room sound',master:'the final mix'};
 function rov(t,f){$('#reelov').hidden=!t;if(t)$('#reelbig').hidden=true;if(!t)return;$('#reelovt').textContent=t;$('#reelovb').parentNode.hidden=f==null;if(f!=null)$('#reelovb').style.width=Math.round(f*100)+'%'}
@@ -939,12 +940,15 @@ function markMood(){const cur=REEL&&REEL.track,style=TRACK?Music.track(TRACK).st
   const tr=$('#tracks');tr.querySelectorAll('button').forEach(b=>b.remove());const st=cur?cur.style:style;
   Music.TRACKS.filter(t=>t.style===st).forEach(t=>{const b=document.createElement('button');b.type='button';b.dataset.t=t.id;b.textContent=t.name;b.title=t.about;b.setAttribute('aria-pressed',String(!!cur&&cur.id===t.id));tr.append(b)});
   tr.hidden=!tr.querySelector('button');
-  document.querySelectorAll('#cuts button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===CUTSTYLE)))}
+  document.querySelectorAll('#cuts button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===CUTSTYLE)));
+  const tl=$('#tales');tl.querySelectorAll('button').forEach(b=>b.remove());const now=REEL&&REEL.spec.tale;tl.hidden=MODE!=='auto';
+  const dz=reelPhotos().filter(p=>p.t).length>=Math.max(3,N*.6);
+  [...(dz?[['dates','Dates only']]:[]),...Object.entries(ReelPlan.TALES).map(([k,t])=>[k,t.name])].forEach(([k,n])=>{const b=document.createElement('button');b.type='button';b.dataset.w=k;b.textContent=n;b.setAttribute('aria-pressed',String(now===k));tl.append(b)})}
 async function remake(){if(!REEL)return;Film.unlock();await new Promise(r=>setTimeout(r,50));try{REEL=null;await makeReel();await playReel()}catch(e){console.error(e);rov(null);rstat('Could not make that here.',true)}}
 const musicBusy=()=>rbusy||making||$('#reelsave').disabled;
 $('#music').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||musicBusy())return;if(reeling)reeling.abort();
   if(b.dataset.m!==undefined){const m=b.dataset.m;TRACK=m?(REEL&&REEL.track.style===m&&Music.track(REEL.track.id)?REEL.track.id:Music.firstOf(m).id):'';TRACKCUT=''}
-  else if(b.dataset.t)TRACK=b.dataset.t;else if(b.dataset.c)CUTSTYLE=b.dataset.c;else return;
+  else if(b.dataset.t)TRACK=b.dataset.t;else if(b.dataset.c)CUTSTYLE=b.dataset.c;else if(b.dataset.w){TALE=b.dataset.w;if(MODE!=='auto'){MODE='auto';selMode('auto')}}else return;
   markMood();await remake()});
 markMood();
 $('#reelai').addEventListener('click',async()=>{if(rbusy){rbusy.abort();return}if(making)return;if(reeling)reeling.abort();Film.unlock();rbusy=new AbortController();const btn=$('#reelai'),lab=btn.querySelector('b').textContent;btn.querySelector('b').textContent='■ Stop';
