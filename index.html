@@ -137,7 +137,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .acts button{display:inline-flex;align-items:center;gap:6px}
 .moods{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13.5px;color:var(--mute);margin:12px 0 0}.moods button{min-height:34px;padding:0 13px;font-size:13.5px}.moods button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.music{margin-top:12px;display:grid;gap:6px}.music .moods{margin:0}.ml{display:inline-block;width:46px;font-weight:600;color:var(--mute)}
+.music{margin-top:12px;display:grid;gap:6px}.music .moods{margin:0}.ml{display:inline-block;width:52px;font-weight:600;color:var(--mute)}
 .tracks button{font-weight:500}.tracks button[aria-pressed=true]{background:#ee2a7b;border-color:#ee2a7b;color:#fff}
 .rs{min-height:1.4em;font-size:13.5px;color:var(--mute);margin:8px 0 0}.rs.err{color:#e5484d}.rs:empty{display:none}
 .why{margin-top:16px}.why>summary{cursor:pointer;font-weight:600;font-size:14px}
@@ -243,10 +243,10 @@ a.act{border:1px solid var(--line);background:var(--card)}.act b{font:600 15px I
         <button type="button" id="video" hidden>Save video</button>
       </div>
       <div class="music" id="music">
-        <div class="moods" id="moods" role="group" aria-label="Music style"><span class="ml">Music</span><button type="button" data-m="" aria-pressed="true">Auto</button></div>
-        <div class="moods tracks" id="tracks" role="group" aria-label="Track"><span class="ml">Track</span></div>
-        <div class="moods" id="cuts" role="group" aria-label="How it is cut"><span class="ml">Cut</span></div>
-        <div class="moods" id="tales" role="group" aria-label="The words"><span class="ml">Words</span></div>
+        <div class="moods" id="tales" role="group" aria-label="The story the captions tell"><span class="ml">Story</span></div>
+        <div class="moods" id="moods" role="group" aria-label="Kind of music"><span class="ml">Music</span><button type="button" data-m="" aria-pressed="true">Auto</button></div>
+        <div class="moods tracks" id="tracks" role="group" aria-label="Song"><span class="ml">Song</span></div>
+        <div class="moods" id="cuts" role="group" aria-label="How fast the photos change"><span class="ml">Pace</span></div>
       </div>
       <p id="reelstat" class="rs" aria-live="polite"></p>
       <section id="moments" hidden></section>
@@ -586,7 +586,7 @@ function build(st){
   st.slides.forEach(s=>{if(s.edit==='auto'&&s.photos&&s.photos.length){const [e,why]=groupEdit(s.photos);s.edit=e;s.why=why;s.matched=true}
     const el=document.createElement('div');el.className='slide';let r;try{r=L[s.layout](s,st)}catch(e){r=L.end(s,st)}
     r.cv.forEach((cv,i)=>{if(r.kb)cv.classList.add('kb');if(r.wipe&&i===1)cv.classList.add('aft');el.append(cv)});
-    if(r.wipe){const t=document.createElement('div');t.className='tag';t.textContent='AI edit: '+s.edit;el.append(t)}
+    if(r.wipe){const t=document.createElement('div');t.className='tag';t.textContent='Edit: '+s.edit;el.append(t)}
     box.append(el);const b=document.createElement('i');b.append(document.createElement('b'));bars.append(b)});
   go(0)}
 function go(i){if(!story)return;idx=(i+story.slides.length)%story.slides.length;document.querySelectorAll('.slide').forEach((e,k)=>{e.classList.toggle('on',k===idx);if(k===idx)e.querySelectorAll('canvas').forEach(c=>{c.style.animation='none';c.offsetWidth;c.style.animation=''})});

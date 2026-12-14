@@ -86,10 +86,26 @@
     return { shots, caps, ttl, card, endAt, vig: vignette(), music, flash: !plan.pure };
   }
 
+  // a zoom under 1 asks for more than a 9:16 window holds: the whole photo, on a soft blurred copy of itself (as Instagram shows wide photos)
+  const SOFT = new WeakMap();
+  function soft(img) {
+    if (SOFT.has(img)) return SOFT.get(img);
+    const [sx, sy, sw, sh] = cam(img, 0.5, 0.5, 1), a = mk(W / 24, H / 24), ax = a.getContext('2d'); ax.imageSmoothingQuality = 'high'; ax.drawImage(img, sx, sy, sw, sh, 0, 0, a.width, a.height);
+    const b = mk(W / 4, H / 4), bx = b.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(a, 0, 0, b.width, b.height); bx.fillStyle = 'rgba(0,0,0,0.38)'; bx.fillRect(0, 0, b.width, b.height);
+    SOFT.set(img, b); return b;
+  }
   function shotFrame(x, s, t) {
-    const u = ease((t - s.a) / (s.b - s.a)), [x0, y0, z0] = s.c0, [x1, y1, z1] = s.c1;
-    const [sx, sy, sw, sh] = cam(s.src, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, z0 * Math.pow(z1 / z0, u));
-    x.imageSmoothingQuality = 'high'; x.drawImage(s.src, sx, sy, sw, sh, 0, 0, W, H);
+    const u = ease((t - s.a) / (s.b - s.a)), [x0, y0, z0] = s.c0, [x1, y1, z1] = s.c1, z = z0 * Math.pow(z1 / z0, u), img = s.src;
+    x.imageSmoothingQuality = 'high';
+    if (z < 1) {
+      const w = img.width, h = img.height, [ww0, wh0] = w / h > W / H ? [h * W / H, h] : [w, w * H / W], ww = ww0 / z, wh = wh0 / z;
+      if (ww > w + 0.5 || wh > h + 0.5) {
+        const dw = W * Math.min(1, w / ww), dh = H * Math.min(1, h / wh);
+        x.drawImage(soft(img), 0, 0, W, H); x.drawImage(img, 0, 0, w, h, (W - dw) / 2, (H - dh) / 2, dw, dh); return;
+      }
+    }
+    const [sx, sy, sw, sh] = cam(img, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, Math.max(1, z));
+    x.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
   }
 
   function draw(x, R, t) {                   // one frame at time t (seconds)

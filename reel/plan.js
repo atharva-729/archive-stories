@@ -299,13 +299,13 @@ Reply with ONLY JSON: {"title":"","logline":"one sentence on how the photos are 
   function zmax(p) { const ch = p.w / p.h > 9 / 16 ? p.h : p.w * 16 / 9; return clamp(ch / 720, 1.05, 2.8) }   // don't zoom past the photo's resolution
   function moves(p, kind, k, crop) {   // camera moves: wide (pan or push), close, closer, tilt, slow push-in
     if (crop) return cropMoves(p, kind, k, crop);
-    const [fx, fy] = (kind === 'close' || kind === 'closer') && p.face ? p.face : p.focus || [0.5, 0.5], zm = zmax(p), z = v => Math.min(zm, v), land = asp(p) > 1.2;   // close-ups go to a face if there is one
-    if (kind === 'wide') return land ? (k % 2 ? [[clamp(fx + 0.14, 0, 1), fy, 1], [clamp(fx - 0.14, 0, 1), fy, 1]] : [[clamp(fx - 0.14, 0, 1), fy, 1], [clamp(fx + 0.14, 0, 1), fy, 1]])
-      : [[fx, fy, 1], [fx, fy - 0.03, z(1.15)]];
-    if (kind === 'close') return [[fx, fy, z(2.0)], [fx, fy - 0.02, z(2.2)]];
-    if (kind === 'closer') return [[fx, fy - 0.03, z(2.4)], [fx, fy - 0.05, z(2.9)]];
-    if (kind === 'tilt') { const t = z(1.6); return [[fx, 0.75, t], [fx, 0.35, t]] }
-    return [[0.5, 0.5, 1], [fx, fy, z(1.45)]];   // push
+    const [fx, fy] = (kind === 'close' || kind === 'closer') && p.face && p.skin > 0.06 ? p.face : p.focus || [0.5, 0.5], zm = zmax(p), z = v => Math.min(zm, v), land = asp(p) > 1.2;   // close-ups go to a face if there is one (sand and wood pass for skin, so only with real skin in the frame)
+    const fit = (9 / 16) / asp(p);   // the zoom that shows a wide photo whole (film.js draws it on a blurred copy of itself)
+    if (kind === 'wide') return land ? [[0.5, 0.5, fit], [0.5, 0.5, fit * 1.07]] : [[fx, fy, 1], [fx, fy - 0.03, z(1.12)]];
+    if (kind === 'close') return land ? [[fx, fy, 1], [fx, fy - 0.02, z(1.1)]] : [[fx, fy, z(1.45)], [fx, fy - 0.02, z(1.6)]];   // a wide photo's 9:16 window is already close
+    if (kind === 'closer') return land ? [[fx, fy - 0.02, z(1.15)], [fx, fy - 0.03, z(1.3)]] : [[fx, fy - 0.03, z(1.75)], [fx, fy - 0.04, z(2.0)]];
+    if (kind === 'tilt') { if (land) return [[0.5, 0.5, fit], [0.5, 0.5, fit * 1.07]]; const t = z(1.3); return [[fx, 0.7, t], [fx, 0.4, t]] }
+    return land ? [[0.5, 0.5, fit], [fx, fy, 1]] : [[0.5, 0.5, 1], [fx, fy, z(1.3)]];   // push: a wide photo opens whole, then moves in to its subject
   }
   // the same moves around a crop a model chose: its centre, and its zoom for the close-ups (wide shots stay near the whole frame)
   function cropMoves(p, kind, k, { x, y, zoom }) {
@@ -338,7 +338,7 @@ Reply with ONLY JSON: {"title":"","logline":"one sentence on how the photos are 
   /* the cut: how often the picture changes. story: the shots above. beat: a new photo on every beat in the busy parts and
      every two beats elsewhere, walking through all the photos, with fewer words. slow: one photo a bar, slow moves.
      The build keeps its three zooms in every cut: it is what the silent beat and the drop hang on. */
-  const CUTS = { story: 'Story', beat: 'Beat cut', slow: 'Slow' };
+  const CUTS = { story: 'Normal', beat: 'Fast cuts', slow: 'Slow' };
   function cutShots(kind, bars, cut) {
     if (cut === 'story' || kind === 'build' || !CUTS[cut]) return SHOTS[kind];
     const step = cut === 'slow' ? 1 : ['bazaar', 'drop', 'walk'].includes(kind) ? 0.25 : 0.5, out = [];
