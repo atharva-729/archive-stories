@@ -277,7 +277,22 @@ function open(k) {
     const s = document.createElement('div'); s.className = 'mgrid small'; a.slice(0, 12).forEach(p => { const f = document.createElement('figure'); f.append(tn(p)); s.append(f) }); sk.append(s) }
   d.append(sk);
 }
+let CURRENT = null;
+/* the rest of the set the reel is made from (for the fast cut): its good photos that were not picked, spread through time, opened smaller */
+async function more(limit, onStep) {
+  const m = CURRENT; if (!m || limit <= 0) return null;
+  const pool = m.items.filter(p => !p.drop && !p.skip && !m.picks.includes(p)).sort((a, b) => a.t - b.t);
+  const take = pool.length <= limit ? pool : Array.from({ length: limit }, (_, i) => pool[Math.floor(i * pool.length / limit)]);
+  const imgs = [], meta = [];
+  for (let i = 0; i < take.length; i++) { const p = take[i]; if (onStep) onStep(i + 1, take.length);
+    try { const b = await createImageBitmap(FILES[p.i]), s = Math.min(1, 1280 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+      c.width = Math.round(b.width * s); c.height = Math.round(b.height * s); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close(); imgs.push(c); meta.push(whenOf(p)) } catch (_) {}
+    if (i % 6 === 5) await new Promise(r => setTimeout(r, 0)) }
+  // in time order with the picks: the page puts these after its own photos, and the dated plan sorts them all by time
+  return { imgs, meta };
+}
 async function story(m) {
+  CURRENT = m;
   if (AS.busy) { AS.busy(`Opening ${m.picks.length} photos at full size…`, 0); await AS.paint() } else AS.status(`Opening ${m.picks.length} photos at full size…`);
   const imgs = [], meta = [];
   for (const p of m.picks) { if (AS.busy) AS.busy(`Opening photos at full size… ${imgs.length + 1} of ${m.picks.length}`, 0.8 * imgs.length / m.picks.length); try { const b = await createImageBitmap(FILES[p.i]), s = Math.min(1, 2048 / Math.max(b.width, b.height)), c = document.createElement('canvas');
@@ -322,7 +337,7 @@ async function run(fileList) {
 }
 /* dates (and GPS) for a few photos chosen straight into a story: the same worker read, no grouping */
 async function meta(files) { const lib = await scanFiles(files, () => {}); return lib.map(p => ({ ...whenOf(p), gps: p.gps || null })) }
-window.ASScan = { run, meta, look };   // the "Choose photos" button sends more than 30 photos here
+window.ASScan = { run, meta, look, more, forget: () => { CURRENT = null } };   // the "Choose photos" button sends more than 30 photos here
 ['#folder', '#folder2', '#folder3'].forEach(k => { const el = $(k); if (el) el.addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (!f.length) return; if (AS.busy) AS.busy(`Opening ${f.length.toLocaleString()} files…`);
   run(f).catch(err => { console.error(err); AS.status('Could not scan that folder here: ' + (err && err.message || err), true) }).finally(() => { if (AS.busy) AS.busy() }) }) });
 })();

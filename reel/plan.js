@@ -355,7 +355,9 @@ Reply with ONLY JSON: {"title":"","logline":"one sentence on how the photos are 
     else {
       shots = []; captions = [];
       // the beat cut walks through every photo: the plan's own picks in order first, then the rest
-      const pool = [...new Set([...spec.sections.flatMap(s => s.photos || []), ...photos.map((_, i) => i + 1)])]; let k = 0;
+      const timed = photos.filter(p => p.t).length >= photos.length * 0.6;   // dated photos: every one of them, in the order they were taken
+      const pool = timed ? photos.map((_, i) => i + 1).sort((a, b) => (photos[a - 1].t || Infinity) - (photos[b - 1].t || Infinity))
+        : [...new Set([...spec.sections.flatMap(s => s.photos || []), ...photos.map((_, i) => i + 1)])]; let k = 0;
       lay.forEach((L, i) => {
         const s = spec.sections[i], ph = s.photos.length ? s.photos : [1 + (i % photos.length)];
         for (const [off, j, mv] of cutShots(L.kind, L.bars, cut)) {

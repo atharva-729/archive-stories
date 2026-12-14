@@ -365,7 +365,7 @@ function grade(c,name){
   return c}
 /* ---- matching the edit to the photo: read its light and colour, pick the grade that suits it, say why ---- */
 const STAT=new WeakMap();
-function stats(n){const im=IMG[n-1];if(STAT.has(im))return STAT.get(im);const w=96,h=Math.max(8,Math.round(96*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
+function stats(n,im=IMG[n-1]){if(STAT.has(im))return STAT.get(im);const w=96,h=Math.max(8,Math.round(96*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
   const d=x.getImageData(0,0,w,h).data,T=w*h;let L=0,L2=0,S=0,blue=0,warm=0,skin=0,red=0;
   for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],M=Math.max(r,g,b),m=Math.min(r,g,b),l=.299*r+.587*g+.114*b,sv=M?(M-m)/M:0;L+=l;L2+=l*l;S+=sv;
     let hh=0;if(M!==m){hh=M===r?((g-b)/(M-m)+6)%6:M===g?(b-r)/(M-m)+2:(r-g)/(M-m)+4;hh*=60}
@@ -392,7 +392,7 @@ function groupEdit(ns){const picks=ns.map(pickEdit),cnt={};picks.forEach(([e])=>
 const K=1.5,mkL=(w,h)=>{const c=mk(Math.round(w*K),Math.round(h*K));c.getContext('2d').scale(K,K);return c};
 /* where a photo's subject is (0-1 across, down): set by hand for a sample, else where the detail and colour concentrate */
 const CENTRE=new WeakMap();
-function centreOf(n){if(FOCUS[n])return FOCUS[n];const im=IMG[n-1];if(CENTRE.has(im))return CENTRE.get(im);const w=64,h=Math.max(8,Math.round(64*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
+function centreOf(n,im=IMG[n-1]){if(FOCUS[n]&&im===IMG[n-1])return FOCUS[n];if(CENTRE.has(im))return CENTRE.get(im);const w=64,h=Math.max(8,Math.round(64*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
   const d=x.getImageData(0,0,w,h).data,g=i=>.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];let sx=0,sy=0,sw=0;
   for(let y=1;y<h-1;y++)for(let X=1;X<w-1;X++){const i=y*w+X,L=Math.abs(4*g(i)-g(i-1)-g(i+1)-g(i-w)-g(i+w)),M=Math.max(d[i*4],d[i*4+1],d[i*4+2]),s=M?(M-Math.min(d[i*4],d[i*4+1],d[i*4+2]))/M:0,e=(L+40*s)**1.5;sx+=e*X/w;sy+=e*y/h;sw+=e}
   const r=sw?[.7*sx/sw+.15,.7*sy/sw+.15]:[.5,.5];CENTRE.set(im,r);return r}
@@ -770,7 +770,7 @@ async function made(){stage('made');MODE='auto';CUT=0;TRACK='';TRACKCUT='';CUTST
   try{await makeReel()}catch(e){console.error(e);rov(null);rstat('Could not make the reel in this browser: '+(e&&e.message||e),true)}}
 async function useImages(out,o={}){LASTO=o;
   if(out.length<4){status('Need at least 4 photos that open here (JPEG, PNG or WebP; on a Windows laptop HEIC photos will not open).',true);return false}
-  if(!o.fromScan)$('#moments').hidden=true;
+  if(!o.fromScan){$('#moments').hidden=true;if(window.ASScan&&ASScan.forget)ASScan.forget()}
   IMG=out;N=out.length;MASK={};MASKED={};MINE=true;setMeta(o.meta||[]);FOCUS={};credits();$('#place').value='';LINES=[];$('#lines').value='';
   tiles();if(o.tiles)TILE=TILE.concat(o.tiles.map(tileOf));await made();return true}
 /* remake what is showing, in the current mode; remix: a new cut (new photo picks and look, new music unless you chose one) */
@@ -901,13 +901,19 @@ const rstat=(t,e)=>{const s=$('#reelstat');s.textContent=t;s.className='rs'+(e?'
 let REEL=null,REELSPEC=null,reeling=null,rbusy=null,TRACK='',TRACKCUT='',CUTSTYLE='story',TALE='';const MUSIC={};   // TRACK: the track you chose ('' = picked for you); TRACKCUT: the one a remix moved to
 /* where a face probably is: the top part of the skin-coloured pixels (heads sit above hands and arms); null if too little skin */
 const FACE=new WeakMap();
-function faceOf(n){const im=IMG[n-1];if(FACE.has(im))return FACE.get(im);const w=96,h=Math.max(8,Math.round(96*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
+function faceOf(n,im=IMG[n-1]){if(FACE.has(im))return FACE.get(im);const w=96,h=Math.max(8,Math.round(96*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
   const d=x.getImageData(0,0,w,h).data,pts=[];for(let y=0;y<h;y++)for(let X=0;X<w;X++){const i=(y*w+X)*4,r=d[i],g=d[i+1],b=d[i+2],l=.299*r+.587*g+.114*b,cb=128-.169*r-.331*g+.5*b,cr=128+.5*r-.419*g-.081*b;
     if(cr>140&&cr<175&&cb>85&&cb<128&&l>60&&l<230)pts.push([X/w,y/h])}
   let f=null;if(pts.length>w*h*.015){const top=pts.slice(0,Math.max(4,Math.round(pts.length*.4)));f=[top.reduce((a,p)=>a+p[0],0)/top.length,top.reduce((a,p)=>a+p[1],0)/top.length+.03]}
   FACE.set(im,f);return f}
 const dated=()=>MINE||ARCH[A].timeline!==false;   // the Jaisalmer set's dates are upload dates, not when the photos were taken
-const reelPhotos=()=>IMG.map((im,i)=>({w:im.width,h:im.height,focus:centreOf(i+1),face:faceOf(i+1),...stats(i+1),...(dated()&&META[i]?{t:META[i].t,day:META[i].day,hour:META[i].hour}:{})}));
+/* the fast cut wants every photo of the set, not just the picks: EXTRA holds the rest (opened by scan.js, smaller), only for the reel */
+let EXTRA={imgs:IMG,list:[],meta:[]};
+const RIMG=()=>CUTSTYLE==='beat'&&EXTRA.imgs===IMG&&EXTRA.list.length?IMG.concat(EXTRA.list):IMG,RMETA=i=>i<IMG.length?META[i]:EXTRA.meta[i-IMG.length];
+async function extras(){if(CUTSTYLE!=='beat'||!MINE||EXTRA.imgs===IMG&&EXTRA.done||!window.ASScan||!ASScan.more)return;
+  EXTRA={imgs:IMG,list:[],meta:[],done:true};const r=await ASScan.more(60-IMG.length,(i,n)=>rov(`Opening the rest of this set for the fast cut… ${i} of ${n}`,.02+.2*i/n));
+  if(r&&EXTRA.imgs===IMG){EXTRA.list=r.imgs;EXTRA.meta=r.meta}}
+const reelPhotos=()=>RIMG().map((im,i)=>{const m=RMETA(i);return {w:im.width,h:im.height,focus:centreOf(i+1,im),face:faceOf(i+1,im),...stats(i+1,im),...(dated()&&m?{t:m.t,day:m.day,hour:m.hour}:{})}});
 function reelCredit(){if(MINE)return PURE?'Your own photos, as they were taken. Music synthesised in code.':'Your own photos, edited on your device. Music synthesised in code.';const names=[...new Set(CREDITS.map(c=>c.author))];
   return names.length?`Photos: ${A==='apollo'?'NASA (public domain)':`Wikimedia Commons (CC BY / CC BY-SA): ${names.join(', ')}`}. Music synthesised in code.`:'Photos: the Kodak PhotoCD test images. Music synthesised in code.'}
 /* what the reel says: the model's story (Let AI write it), your lines (Tell it my story), or the automatic one (Just make it);
@@ -929,8 +935,8 @@ $('#reelseek').addEventListener('pointerup',()=>{dragging=false});
 function resetReel(){if(reeling)reeling.abort();REEL=null;REELSPEC=null;SEEKT=0;$('#reelbig').hidden=true;$('#seekbar').hidden=true;$('#reelsave').hidden=true;rprog(0);$('#reelmake').textContent='▶ Play reel';rstat('');
   $('#reelc').getContext('2d').clearRect(0,0,1080,1920)}
 async function makeReel(){making=true;try{return await makeReel0()}finally{making=false}}
-async function makeReel0(){rov('Getting the photos ready…',.02);await paint();
-  const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit(),cut:CUTSTYLE,pure:PURE});plan.image=n=>IMG[n-1];
+async function makeReel0(){rov('Getting the photos ready…',.02);await paint();await extras();const RI=RIMG();
+  const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit(),cut:CUTSTYLE,pure:PURE});plan.image=n=>RI[n-1];
   const tr=trackNow(plan),mood=tr.style,key=`${tr.id}|${tr.bpm}|${plan.sections.join()}|${JSON.stringify(tr.tune||null)}`;
   if(!MUSIC[key])MUSIC[key]=await Music.score(plan.sections,{track:tr,onStep:(k,i,n)=>rov(`Writing “${tr.name}” (${Music.MOODS[mood].label.toLowerCase()}): ${STEP[k]||k}…`,.05+.65*i/n)});
   rov('Editing the photos…',.7);await paint();const R=await Film.prepare(plan,MUSIC[key],{onStep:(i,n)=>rov(`Editing the photos… ${i} of ${n}`,.7+.3*i/n)});
