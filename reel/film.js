@@ -68,7 +68,7 @@
       const [p, g] = keys[i].split('|'); src[keys[i]] = plan.grades[g] && plan.grades[g].none ? imgs[p] : grade(imgs[p], plan.grades[g]);   // 'none': the photo as it is
       if (onStep) { onStep(i + 1, keys.length); await paint() }
     }
-    const shots = plan.shots.map(s => ({ ...s, a: at(...s.at), src: src[s.p + '|' + s.grade], vig: plan.grades[s.grade].vig || 0 }));
+    const shots = plan.shots.map(s => ({ ...s, a: at(...s.at), src: src[s.p + '|' + s.grade], vig: plan.grades[s.grade].vig || 0, plain: !!plan.pure }));
     const endAt = at(plan.end.at); shots.forEach((s, i) => s.b = i + 1 < shots.length ? shots[i + 1].a : endAt);
     const caps = plan.captions.map(c => ({ a: at(...c.from), b: at(...c.to), text: c.text }));
     const ttl = plan.title && { a: at(...plan.title.from), b: at(...plan.title.to), text: plan.title.text };
@@ -101,7 +101,8 @@
       const w = img.width, h = img.height, [ww0, wh0] = w / h > W / H ? [h * W / H, h] : [w, w * H / W], ww = ww0 / z, wh = wh0 / z;
       if (ww > w + 0.5 || wh > h + 0.5) {
         const dw = W * Math.min(1, w / ww), dh = H * Math.min(1, h / wh);
-        x.drawImage(soft(img), 0, 0, W, H); x.drawImage(img, 0, 0, w, h, (W - dw) / 2, (H - dh) / 2, dw, dh); return;
+        if (s.plain) { x.fillStyle = '#000'; x.fillRect(0, 0, W, H) } else x.drawImage(soft(img), 0, 0, W, H);   // plain: black bars, never a blurred copy of the photo
+        x.drawImage(img, 0, 0, w, h, (W - dw) / 2, (H - dh) / 2, dw, dh); return;
       }
     }
     const [sx, sy, sw, sh] = cam(img, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, Math.max(1, z));

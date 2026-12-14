@@ -939,7 +939,7 @@ async function makeReel0(){rov('Getting the photos ready…',.02);await paint();
   const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit(),cut:CUTSTYLE,pure:PURE});plan.image=n=>RI[n-1];
   const tr=trackNow(plan),mood=tr.style,key=`${tr.id}|${tr.bpm}|${plan.sections.join()}|${JSON.stringify(tr.tune||null)}`;
   if(!MUSIC[key])MUSIC[key]=await Music.score(plan.sections,{track:tr,onStep:(k,i,n)=>rov(`Writing “${tr.name}” (${Music.MOODS[mood].label.toLowerCase()}): ${STEP[k]||k}…`,.05+.65*i/n)});
-  rov('Editing the photos…',.7);await paint();const R=await Film.prepare(plan,MUSIC[key],{onStep:(i,n)=>rov(`Editing the photos… ${i} of ${n}`,.7+.3*i/n)});
+  rov(PURE?'Framing the photos…':'Editing the photos…',.7);await paint();const R=await Film.prepare(plan,MUSIC[key],{onStep:(i,n)=>rov(`${PURE?'Framing':'Editing'} the photos… ${i} of ${n}`,.7+.3*i/n)});
   REEL={R,imgs:IMG,spec,mood,track:tr,file:null};rov(null);markMood();Film.draw($('#reelc').getContext('2d'),R,0.6);SEEKT=0;$('#reelbig').hidden=false;$('#seekbar').hidden=false;rprog(0);tab(TAB);
   rstat(`“${spec.title}”: ${Math.round(R.music.end)} s, cut to “${tr.name}” (${Music.MOODS[mood].label.toLowerCase()}). Press ▶ to play it.`);return REEL}
 /* which track: the one you chose, the one a remix moved to, the plan's own (a saved reel's style, or a tune the model wrote), or the best for the photos */
