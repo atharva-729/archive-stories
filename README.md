@@ -211,6 +211,12 @@ Feedback from a first-time user: after choosing a folder the page still showed t
 - **A seek bar** on the reel: drag to jump (picture and sound together), tap the reel to pause and resume where it was.
 - **Remix** makes a visibly new cut: a new opening slide, new photo picks and look, the next music mood (unless you chose one), and says what changed.
 
+## Phase 2: a music library and three cuts (14 Dec 2026)
+
+- **18 tracks in 7 styles** (`Music.TRACKS` in `reel/music.js`): folk (Golden City, Desert Road, Monsoon Fair), calm (Sunday Light, Old Letters, Slow Tide), pop (Weekend, Road Trip, Confetti), EDM (Night Drive, Festival), and three new arrangements: lo-fi (Late Chai, Rainy Window: dusty keys, vinyl, a swung beat), acoustic (Back Roads, Little Things, Campfire: strummed guitar, stomps, claps, a whistle) and cinematic (The Long Way, Summit: strings, a piano ostinato, big drums, a horn). Each track is a style, a tempo and a tune; all keep the same sections, the silent beat and the drop, so any track fits any reel.
+- **Picking:** `Music.trackFor(photos, k)` ranks styles by the photos' light and colour; Remix walks on through the library (the styles that suit first). On the page: a style row, the tracks of that style, all synthesised in the browser.
+- **Three cuts** (`ReelPlan.CUTS`): Story (as before), Beat cut (a new photo on every beat in the busy parts, more photos, fewer words) and Slow (one photo a bar). The build's three zooms stay in every cut.
+
 ## Phase 5 (later, pick one)
 
 - **Mood arrangements:** Claude picks calm, upbeat or epic. Add 2 arrangements to the synth (slow piano/pad, upbeat), so a Jaisalmer sunset story doesn't get an EDM drop.

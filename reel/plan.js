@@ -204,7 +204,7 @@ The reel's sections, in this order (all of them, no others):
 ${sections.map(k => `- ${k} (${LEN[k]} bars): ${ROLE[k].what}. Photos: ${ROLE[k].photos}. Captions: ${ROLE[k].caps}.`).join('\n')}
 
 Also write the music, in "music":
-- "mood": folk (heritage, markets, villages, travel with a past), calm (family, nostalgia, nature, quiet moments, history), pop (friends, trips, parties, bright days) or edm (sports, nightlife, festivals, big energy). Pick what suits these photos and this story.
+- "mood": folk (heritage, markets, villages, travel with a past), calm (family, nostalgia, nature, quiet moments, history), pop (friends, trips, parties, bright days), edm (sports, nightlife, festivals, big energy), lofi (evenings in, cafes, rainy days, city walks), acoustic (outdoors, road trips, family, small happy moments) or cinematic (mountains, big journeys, milestones, finish lines). Pick what suits these photos and this story.
 - "key": a note name such as "D" or "F#"; "scale": major, minor, dorian, mixolydian, phrygian, harmonic minor or bhairav.
 - "motif": the tune, as [[degree, beats], ...] adding up to exactly 8 beats. It is the phrase that keeps stopping short, so it must NOT end on degree 0 or 7.
 - "resolve": the same tune finally finished, 12 beats, ending on degree 7. It plays on the drop, so make it sound like the obvious answer to the motif (start like it, then go home).
@@ -256,22 +256,34 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"m
   };
   const GRADE_OF = { open: 'morning', walk: 'soft', bazaar: 'bazaar', fort: 'fort', still: 'sadhu', sand: 'sand', build: 'sunset', drop: 'joy' };
 
-  function build(spec, photos, { credit = '' } = {}) {
+  /* the cut: how often the picture changes. story: the shots above. beat: a new photo on every beat in the busy parts and
+     every two beats elsewhere, walking through all the photos, with fewer words. slow: one photo a bar, slow moves.
+     The build keeps its three zooms in every cut: it is what the silent beat and the drop hang on. */
+  const CUTS = { story: 'Story', beat: 'Beat cut', slow: 'Slow' };
+  function cutShots(kind, bars, cut) {
+    if (cut === 'story' || kind === 'build' || !CUTS[cut]) return SHOTS[kind];
+    const step = cut === 'slow' ? 1 : ['bazaar', 'drop', 'walk'].includes(kind) ? 0.25 : 0.5, out = [];
+    for (let o = 0, j = 0; o < bars - 1e-9; o += step, j++) out.push([o, j, cut === 'slow' ? (j % 2 ? 'wide' : 'push') : (j % 3 === 2 ? 'close' : 'wide')]);
+    return out;
+  }
+  function build(spec, photos, { credit = '', cut = 'story' } = {}) {
     const lay = window.Folk.layout(spec.sections.map(s => typeof s === 'string' ? s : s.kind)), total = lay.reduce((a, s) => a + s.bars, 0);
     const kinds = lay.map(s => s.kind), endAt = total - 2, bar = (b, beat) => [Math.floor(b + 1e-9), beat + (b - Math.floor(b + 1e-9)) * 4];
     let shots, captions;
     if (spec.shots) { shots = spec.shots; captions = spec.captions }
     else {
       shots = []; captions = [];
+      // the beat cut walks through every photo: the plan's own picks in order first, then the rest
+      const pool = [...new Set([...spec.sections.flatMap(s => s.photos || []), ...photos.map((_, i) => i + 1)])]; let k = 0;
       lay.forEach((L, i) => {
         const s = spec.sections[i], ph = s.photos.length ? s.photos : [1 + (i % photos.length)];
-        for (const [off, j, mv] of SHOTS[L.kind]) {
-          const p = ph[j % ph.length], info = photos[p - 1], [c0, c1] = moves(info, mv, shots.length);
+        for (const [off, j, mv] of cutShots(L.kind, L.bars, cut)) {
+          const p = cut === 'beat' && L.kind !== 'build' ? pool[k++ % pool.length] : ph[j % ph.length], info = photos[p - 1], [c0, c1] = moves(info, mv, shots.length);
           const g0 = L.kind === 'night' ? (info.mean < 95 ? 'night' : 'dawn') : GRADE_OF[L.kind];
           const grade = spec.look === 'soft' && L.kind !== 'night' ? (L.kind === 'drop' || L.kind === 'build' ? 'sunset' : 'soft') : spec.look === 'bold' && L.kind !== 'night' ? (L.kind === 'build' ? 'sunset' : 'joy') : g0;
           shots.push({ at: bar(L.bar + off, 0), p, c0, c1, grade });
         }
-        (CAPS[L.kind] || []).forEach(([a, b], k) => { const t = s.captions && s.captions[k]; if (t) captions.push({ from: bar(L.bar + a[0], a[1]), to: bar(L.bar + b[0], b[1]), text: t }) });
+        if (cut !== 'beat' || ['open', 'build', 'night'].includes(L.kind)) (CAPS[L.kind] || []).forEach(([a, b], k) => { const t = s.captions && s.captions[k]; if (t) captions.push({ from: bar(L.bar + a[0], a[1]), to: bar(L.bar + b[0], b[1]), text: t }) });
       });
       shots = shots.filter(s => s.at[0] + s.at[1] / 4 < endAt);
     }
@@ -285,5 +297,5 @@ Reply with ONLY JSON: {"title":"","word":"","logline":"one sentence","music":{"m
     };
   }
 
-  window.ReelPlan = { GRADES, JAISALMER, APOLLO, ROLE, sectionsFor, assign, auto, prompt, fromSpec, build };
+  window.ReelPlan = { CUTS, GRADES, JAISALMER, APOLLO, ROLE, sectionsFor, assign, auto, prompt, fromSpec, build };
 })();

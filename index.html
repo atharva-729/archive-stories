@@ -137,6 +137,8 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .acts button{display:inline-flex;align-items:center;gap:6px}
 .moods{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13.5px;color:var(--mute);margin:12px 0 0}.moods button{min-height:34px;padding:0 13px;font-size:13.5px}.moods button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.music{margin-top:12px;display:grid;gap:6px}.music .moods{margin:0}.ml{display:inline-block;width:46px;font-weight:600;color:var(--mute)}
+.tracks button{font-weight:500}.tracks button[aria-pressed=true]{background:#ee2a7b;border-color:#ee2a7b;color:#fff}
 .rs{min-height:1.4em;font-size:13.5px;color:var(--mute);margin:8px 0 0}.rs.err{color:#e5484d}.rs:empty{display:none}
 .why{margin-top:16px}.why>summary{cursor:pointer;font-weight:600;font-size:14px}
 .note{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
@@ -241,7 +243,11 @@ a.act{border:1px solid var(--line);background:var(--card)}.act b{font:600 15px I
         <button type="button" id="share" hidden>Save pictures</button>
         <button type="button" id="video" hidden>Save video</button>
       </div>
-      <div class="moods" id="moods" role="group" aria-label="Music">Music: <button type="button" data-m="" aria-pressed="true">Auto</button><button type="button" data-m="folk" aria-pressed="false">Folk</button><button type="button" data-m="calm" aria-pressed="false">Calm</button><button type="button" data-m="pop" aria-pressed="false">Pop</button><button type="button" data-m="edm" aria-pressed="false">EDM</button></div>
+      <div class="music" id="music">
+        <div class="moods" id="moods" role="group" aria-label="Music style"><span class="ml">Music</span><button type="button" data-m="" aria-pressed="true">Auto</button></div>
+        <div class="moods tracks" id="tracks" role="group" aria-label="Track"><span class="ml">Track</span></div>
+        <div class="moods" id="cuts" role="group" aria-label="How it is cut"><span class="ml">Cut</span></div>
+      </div>
       <p id="reelstat" class="rs" aria-live="polite"></p>
       <details class="why" id="why" hidden><summary>Why each slide looks the way it does</summary>
         <div class="note" aria-live="polite">
@@ -718,7 +724,7 @@ function stage(st){STAGE=st;$('.wrap').dataset.stage=st;$('#start').hidden=st!==
   if(st!=='made')tab('story')}
 function tab(t){TAB=t;const r=t==='reel';$('#phone').hidden=r;$('#reelstage').hidden=!r;$('#t-reel').setAttribute('aria-selected',String(r));$('#t-story').setAttribute('aria-selected',String(!r));
   if(!r&&reeling)reeling.abort();
-  $('#reelmake').hidden=$('#moods').hidden=$('#reelstat').hidden=!r;$('#reelsave').hidden=!r||!REEL;$('#share').hidden=$('#video').hidden=r||!CANSAVE;$('#why').hidden=r;
+  $('#reelmake').hidden=$('#music').hidden=$('#reelstat').hidden=!r;$('#reelsave').hidden=!r||!REEL;$('#share').hidden=$('#video').hidden=r||!CANSAVE;$('#why').hidden=r;
   $('#reelai').hidden=!r||!aiOn();$('#ask').hidden=r||!aiOn();
   $('#tip').textContent=r?(REEL?'Tap the reel to play or pause. Drag the bar to jump.':''):'Tap the right side of the story to go forward, the left side to go back. Hold to pause.';
   if(!r)t0=performance.now()}
@@ -739,7 +745,7 @@ function haveRow(){const th=$('#thumbs');th.innerHTML='';IMG.slice(0,5).forEach(
   $('#change-l').textContent=MINE?'Choose other photos':'Choose your own photos'}
 function selMode(m){SEL=m;document.querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.mode===m)));$('#p-mine').hidden=m!=='mine';$('#p-ai').hidden=m!=='ai'}
 /* photos are in: show them, make the story and the reel straight away (no AI), the reel waits for ▶ (sound needs a tap) */
-async function made(){stage('made');MODE='auto';CUT=0;MOOD='';MOODCUT='';REELSPEC=null;selMode('auto');haveRow();resetReel();
+async function made(){stage('made');MODE='auto';CUT=0;TRACK='';TRACKCUT='';CUTSTYLE='story';REELSPEC=null;selMode('auto');haveRow();resetReel();
   busyOn(MINE?'Editing your photos…':'Editing the example photos…',.9);await paint();build(storyPlan(false));busyOff();
   tab('reel');window.scrollTo({top:0,behavior:'smooth'});
   status(MINE?`${N} photos in. Press ▶ to play your reel, or ↻ Remix for a different cut.`:'');
@@ -750,13 +756,13 @@ async function useImages(out,o={}){LASTO=o;
   tiles();if(o.tiles)TILE=TILE.concat(o.tiles.map(tileOf));await made();return true}
 /* remake what is showing, in the current mode; remix: a new cut (new photo picks and look, new music unless you chose one) */
 async function recut(remix,play){if(!IMG.length||making||rbusy)return;if(reeling)reeling.abort();
-  if(remix){CUT++;if(!MOOD&&REEL){const ms=Object.keys(Music.MOODS);MOODCUT=ms[(ms.indexOf(REEL.mood)+1)%ms.length]}}
+  if(remix){CUT++;if(!TRACK){const ph=reelPhotos();let k=CUT,t=Music.trackFor(ph,k);if(REEL&&t.id===REEL.track.id)t=Music.trackFor(ph,++k);TRACKCUT=t.id}}
   busyOn(remix?`Remix ${CUT}: a new cut…`:'Making it again…',.9);await paint();build(storyPlan(remix));busyOff();
   if(MODE!=='ai'||!REELSPEC)REELSPEC=null;REEL=null;
   try{await makeReel();if(play){Film.unlock();await playReel()}}catch(e){console.error(e);rov(null);rstat('Could not make the reel in this browser: '+(e&&e.message||e),true)}}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#screen').append(d);setTimeout(()=>d.remove(),2700)}
 $('#remix').addEventListener('click',async()=>{if(!IMG.length||making||rbusy)return;Film.unlock();const play=TAB==='reel';const p=recut(true,false);await p;
-  toast(`Remix ${CUT}: ${REEL?Music.MOODS[REEL.mood].label.toLowerCase()+' music, ':''}new ${TAB==='reel'?'photo picks and look':'slides'}`);
+  toast(`Remix ${CUT}: ${REEL?`“${REEL.track.name}” (${Music.MOODS[REEL.mood].label}), `:''}new ${TAB==='reel'?'photo picks and look':'slides'}`);
   status(`Remix ${CUT}. Story: ${story.slides.map(z=>z.layout).join(' · ')}.`);if(play&&REEL)await playReel()});
 document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',async()=>{const m=b.dataset.mode;selMode(m);
   if(m==='auto'&&MODE!=='auto'){MODE='auto';CUT=0;await recut(false,TAB==='reel')}
@@ -873,7 +879,7 @@ ask.addEventListener('click',async()=>{if(busy){busy.abort();return}busy=new Abo
 
 /* ---- the reel: the photos as a short story cut to music, made in the browser (reel/synth.js, folk.js, film.js, plan.js) ---- */
 const rstat=(t,e)=>{const s=$('#reelstat');s.textContent=t;s.className='rs'+(e?' err':'')};
-let REEL=null,REELSPEC=null,reeling=null,rbusy=null,MOODCUT='';const MUSIC={};
+let REEL=null,REELSPEC=null,reeling=null,rbusy=null,TRACK='',TRACKCUT='',CUTSTYLE='story';const MUSIC={};   // TRACK: the track you chose ('' = picked for you); TRACKCUT: the one a remix moved to
 /* where a face probably is: the top part of the skin-coloured pixels (heads sit above hands and arms); null if too little skin */
 const FACE=new WeakMap();
 function faceOf(n){const im=IMG[n-1];if(FACE.has(im))return FACE.get(im);const w=96,h=Math.max(8,Math.round(96*im.height/im.width)),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
@@ -888,9 +894,9 @@ function reelCredit(){if(MINE)return 'Your own photos, edited on your device. Mu
 /* what the reel says: the model's story (Let AI write it), your lines (Tell it my story), or the automatic one (Just make it);
    an example set's first cut is its saved reel. CUT > 0 is a remix: different picks and look. */
 function reelSpec(){if(MODE==='ai'&&REELSPEC&&REELSPEC.imgs===IMG)return REELSPEC.spec;
-  if(!MINE&&!CUT&&MODE==='auto'&&!$('#place').value.trim()){if(A==='jaisalmer')return ReelPlan.JAISALMER;if(A==='apollo')return ReelPlan.APOLLO}
+  if(!MINE&&!CUT&&MODE==='auto'&&!$('#place').value.trim()){if(A==='jaisalmer'&&CUTSTYLE==='story')return ReelPlan.JAISALMER;if(A==='apollo')return ReelPlan.APOLLO}
   return ReelPlan.auto(reelPhotos(),{place:placeName(),title:MINE?(LASTO.title||''):'',word:MINE?(LASTO.word||''):'',lines:MODE==='mine'?LINES:null,seed:CUT})}
-let MOOD='',making=false;   // '' = the plan's own mood (the saved story's, the model's, or picked from the photos); a remix moves MOODCUT on
+let making=false;
 const STEP={tanpura:'the beat',open:'the opening',walk:'setting out',bazaar:'the busy part',fort:'the echoes',still:'a quiet moment',sand:'the wind',build:'the build-up',drop:'the drop',night:'the ending',reverb:'the room sound',master:'the final mix'};
 function rov(t,f){$('#reelov').hidden=!t;if(t)$('#reelbig').hidden=true;if(!t)return;$('#reelovt').textContent=t;$('#reelovb').parentNode.hidden=f==null;if(f!=null)$('#reelovb').style.width=Math.round(f*100)+'%'}
 /* the seek bar: SEEKT is where the reel is (playing or paused); dragging moves the picture and the sound together */
@@ -905,27 +911,45 @@ function resetReel(){if(reeling)reeling.abort();REEL=null;REELSPEC=null;SEEKT=0;
   $('#reelc').getContext('2d').clearRect(0,0,1080,1920)}
 async function makeReel(){making=true;try{return await makeReel0()}finally{making=false}}
 async function makeReel0(){rov('Getting the photos ready…',.02);await paint();
-  const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit()});plan.image=n=>IMG[n-1];
-  const mood=MOOD||MOODCUT||plan.mood||Music.moodFor(reelPhotos()),tune=plan.tune||null,key=`${mood}|${plan.sections.join()}|${JSON.stringify(tune)}`;
-  if(!MUSIC[key])MUSIC[key]=await Music.score(plan.sections,{mood,tune,onStep:(k,i,n)=>rov(`Writing the ${Music.MOODS[mood].label.toLowerCase()} music: ${STEP[k]||k}…`,.05+.65*i/n)});
+  const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit(),cut:CUTSTYLE});plan.image=n=>IMG[n-1];
+  const tr=trackNow(plan),mood=tr.style,key=`${tr.id}|${tr.bpm}|${plan.sections.join()}|${JSON.stringify(tr.tune||null)}`;
+  if(!MUSIC[key])MUSIC[key]=await Music.score(plan.sections,{track:tr,onStep:(k,i,n)=>rov(`Writing “${tr.name}” (${Music.MOODS[mood].label.toLowerCase()}): ${STEP[k]||k}…`,.05+.65*i/n)});
   rov('Editing the photos…',.7);await paint();const R=await Film.prepare(plan,MUSIC[key],{onStep:(i,n)=>rov(`Editing the photos… ${i} of ${n}`,.7+.3*i/n)});
-  REEL={R,imgs:IMG,spec,mood,file:null};rov(null);markMood(mood);Film.draw($('#reelc').getContext('2d'),R,0.6);SEEKT=0;$('#reelbig').hidden=false;$('#seekbar').hidden=false;rprog(0);tab(TAB);
-  rstat(`“${spec.title}”: ${Math.round(R.music.end)} s, ${Music.MOODS[mood].label.toLowerCase()} music. Press ▶ to play it.`);return REEL}
+  REEL={R,imgs:IMG,spec,mood,track:tr,file:null};rov(null);markMood();Film.draw($('#reelc').getContext('2d'),R,0.6);SEEKT=0;$('#reelbig').hidden=false;$('#seekbar').hidden=false;rprog(0);tab(TAB);
+  rstat(`“${spec.title}”: ${Math.round(R.music.end)} s, cut to “${tr.name}” (${Music.MOODS[mood].label.toLowerCase()}). Press ▶ to play it.`);return REEL}
+/* which track: the one you chose, the one a remix moved to, the plan's own (a saved reel's style, or a tune the model wrote), or the best for the photos */
+function trackNow(plan){const id=TRACK||TRACKCUT;if(id&&Music.track(id))return Music.track(id);
+  if(plan.mood&&plan.tune)return {id:'model',name:`a tune ${who()==='Claude'?'Claude':'the model'} wrote`,style:plan.mood,bpm:Music.MOODS[plan.mood].bpm,tune:plan.tune};
+  if(plan.mood&&!MINE&&!CUT)return Music.firstOf(plan.mood);
+  return Music.trackFor(reelPhotos(),0)}
 async function playReel(){const ctl=new AbortController();reeling=ctl;$('#reelmake').textContent='❚❚ Pause';$('#reelbig').hidden=true;if(SEEKT>=REEL.R.music.end-0.3)SEEKT=0;const from=SEEKT;rprog(from);
-  const tn=REEL.spec.tune?Music.tuneOf(REEL.spec.tune,REEL.mood):null;rstat(`Playing “${REEL.spec.title}”, ${Music.MOODS[REEL.mood].label.toLowerCase()} music${tn&&tn.custom?`, a tune ${who()==='Claude'?'Claude':'the model'} wrote in ${tn.key} ${tn.scale}`:''}. Can't hear it? Turn the volume up.`);
-  try{await Film.play($('#reelc'),REEL.R,{signal:ctl.signal,from,onTime:t=>{if(reeling===ctl&&!dragging)SEEKT=t;rprog(SEEKT)}})}finally{if(reeling===ctl){reeling=null;$('#reelmake').textContent='▶ Play reel';if(REEL&&!making)$('#reelbig').hidden=false}}}
+  const tn=REEL.spec.tune?Music.tuneOf(REEL.spec.tune,REEL.mood):null;rstat(`Playing “${REEL.spec.title}” to “${REEL.track.name}” (${Music.MOODS[REEL.mood].label.toLowerCase()}${tn&&tn.custom&&REEL.track.id==='model'?`, in ${tn.key} ${tn.scale}`:''}). Can't hear it? Turn the volume up.`);
+  try{await Film.play($('#reelc'),REEL.R,{signal:ctl.signal,from,onTime:t=>{if(reeling===ctl&&!dragging)SEEKT=t;rprog(SEEKT)}})}finally{if(reeling===ctl){reeling=null;$('#reelmake').textContent='▶ Play reel';if(REEL&&!making)$('#reelbig').hidden=false;if(ctl.signal.aborted&&REEL&&SEEKT<REEL.R.music.end-0.3)rstat(`Paused at ${mmss(SEEKT)}. ▶ carries on from there.`)}}}
 const reelTitle=()=>REEL?`${REEL.spec.title}${REEL.spec.logline?': '+REEL.spec.logline:''}`:'';
 async function playOrStop(){if(reeling){reeling.abort();return}if(making||rbusy||$('#reelsave').disabled)return;Film.unlock();
   try{if(!REEL||REEL.imgs!==IMG)await makeReel();await playReel();rstat(`“${REEL.spec.title}”: ${Math.round(REEL.R.music.end)} s. Save reel keeps it as one video with its music.`)}
   catch(e){console.error(e);rov(null);rstat('Could not make the reel in this browser: '+(e&&e.message||e),true)}}
 $('#reelmake').addEventListener('click',playOrStop);$('#reelbig').addEventListener('click',playOrStop);$('#reelc').addEventListener('click',()=>{if(REEL&&!making)playOrStop()});
-function markMood(m){document.querySelectorAll('#moods button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.m===MOOD));if(!b.dataset.m)b.textContent=MOOD||!m?'Auto':`Auto (${Music.MOODS[m].label})`})}
-document.querySelectorAll('#moods button').forEach(b=>b.addEventListener('click',async()=>{if(rbusy||making||$('#reelsave').disabled)return;if(reeling)reeling.abort();MOOD=b.dataset.m;MOODCUT='';markMood(REEL&&REEL.mood);
-  if(!REEL)return;Film.unlock();await new Promise(r=>setTimeout(r,50));try{REEL=null;await makeReel();await playReel()}catch(e){console.error(e);rov(null);rstat('Could not make that music here.',true)}}));
+/* the music library: a style row, the tracks of the style playing, and the cut. Choosing any of them remakes the reel and plays it. */
+Object.entries(Music.MOODS).forEach(([k,m])=>{const b=document.createElement('button');b.type='button';b.dataset.m=k;b.textContent=m.label;$('#moods').append(b)});
+Object.entries(ReelPlan.CUTS).forEach(([k,l])=>{const b=document.createElement('button');b.type='button';b.dataset.c=k;b.textContent=l;$('#cuts').append(b)});
+function markMood(){const cur=REEL&&REEL.track,style=TRACK?Music.track(TRACK).style:'';
+  document.querySelectorAll('#moods button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.m===style));if(!b.dataset.m)b.textContent=!TRACK&&cur?`Auto (${cur.name})`:'Auto'});
+  const tr=$('#tracks');tr.querySelectorAll('button').forEach(b=>b.remove());const st=cur?cur.style:style;
+  Music.TRACKS.filter(t=>t.style===st).forEach(t=>{const b=document.createElement('button');b.type='button';b.dataset.t=t.id;b.textContent=t.name;b.title=t.about;b.setAttribute('aria-pressed',String(!!cur&&cur.id===t.id));tr.append(b)});
+  tr.hidden=!tr.querySelector('button');
+  document.querySelectorAll('#cuts button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===CUTSTYLE)))}
+async function remake(){if(!REEL)return;Film.unlock();await new Promise(r=>setTimeout(r,50));try{REEL=null;await makeReel();await playReel()}catch(e){console.error(e);rov(null);rstat('Could not make that here.',true)}}
+const musicBusy=()=>rbusy||making||$('#reelsave').disabled;
+$('#music').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||musicBusy())return;if(reeling)reeling.abort();
+  if(b.dataset.m!==undefined){const m=b.dataset.m;TRACK=m?(REEL&&REEL.track.style===m&&Music.track(REEL.track.id)?REEL.track.id:Music.firstOf(m).id):'';TRACKCUT=''}
+  else if(b.dataset.t)TRACK=b.dataset.t;else if(b.dataset.c)CUTSTYLE=b.dataset.c;else return;
+  markMood();await remake()});
+markMood();
 $('#reelai').addEventListener('click',async()=>{if(rbusy){rbusy.abort();return}if(making)return;if(reeling)reeling.abort();Film.unlock();rbusy=new AbortController();const btn=$('#reelai'),lab=btn.querySelector('b').textContent;btn.querySelector('b').textContent='■ Stop';
   try{rov(`${who()==='Claude'?'Claude':'The model'} is looking at the photos… (this takes a minute)`);rstat('Writing the story for the reel.');await paint();const blob=await sheet(),place=placeName(),ls=IMG.map((_,i)=>labelOf(i+1)).filter(Boolean);
     const t=await askModel(ReelPlan.prompt(N,{place,labels:new Set(ls).size>=3?`Each label also shows when the photo was taken (${ls[0]} … ${ls[ls.length-1]}).`:''}),{images:[blob],signal:rbusy.signal,onText:({text})=>{const k=(text.match(/"kind"/g)||[]).length,n=ReelPlan.sectionsFor(N).length;rov(`${who()==='Claude'?'Claude':'The model'} is writing the story… ${k} of ${n} parts`,.95*k/n)}});
-    REELSPEC={imgs:IMG,spec:ReelPlan.fromSpec(jsonOf(t),N,{place})};MODE='ai';MOODCUT='';REEL=null;rbusy=null;btn.querySelector('b').textContent=lab;await makeReel();
+    REELSPEC={imgs:IMG,spec:ReelPlan.fromSpec(jsonOf(t),N,{place})};MODE='ai';TRACK=TRACKCUT='';REEL=null;rbusy=null;btn.querySelector('b').textContent=lab;await makeReel();
     await playReel();rstat(`“${REEL.spec.title}”${REEL.spec.logline?': '+REEL.spec.logline:''}`)}
   catch(e){rov(null);if(REEL)$('#reelbig').hidden=false;rstat(askErr(e),true)}finally{rbusy=null;btn.querySelector('b').textContent=lab}});
 $('#reelsave').addEventListener('click',async()=>{if(!REEL||reeling)return;const btn=$('#reelsave');let file=REEL.file;
