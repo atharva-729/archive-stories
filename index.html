@@ -138,7 +138,7 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .acts button{display:inline-flex;align-items:center;gap:6px}
 .moods{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13.5px;color:var(--mute);margin:12px 0 0}.moods button{min-height:34px;padding:0 13px;font-size:13.5px}.moods button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .music{margin-top:12px;display:grid;gap:6px}.music .moods{margin:0}.ml{display:inline-block;width:52px;font-weight:600;color:var(--mute)}
-.tracks button{font-weight:500}.tracks button[aria-pressed=true]{background:#ee2a7b;border-color:#ee2a7b;color:#fff}
+.music .tracks{margin:-2px 0 4px 26px;padding:6px 0 6px 12px;border-left:2px solid #ee2a7b55}.tracks .ml{width:auto;margin-right:6px;font-weight:500}.tracks button{font-weight:500;min-height:30px!important;font-size:13px!important}.tracks button[aria-pressed=true]{background:#ee2a7b;border-color:#ee2a7b;color:#fff}
 .rs{min-height:1.4em;font-size:13.5px;color:var(--mute);margin:8px 0 0}.rs.err{color:#e5484d}.rs:empty{display:none}
 .why{margin-top:16px}.why>summary{cursor:pointer;font-weight:600;font-size:14px}
 .note{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
@@ -245,7 +245,7 @@ a.act{border:1px solid var(--line);background:var(--card)}.act b{font:600 15px I
       <div class="music" id="music">
         <div class="moods" id="tales" role="group" aria-label="The story the captions tell"><span class="ml">Story</span></div>
         <div class="moods" id="moods" role="group" aria-label="Kind of music"><span class="ml">Music</span><button type="button" data-m="" aria-pressed="true">Auto</button></div>
-        <div class="moods tracks" id="tracks" role="group" aria-label="Song"><span class="ml">Song</span></div>
+        <div class="moods tracks" id="tracks" role="group" aria-label="Song, in the music chosen above"><span class="ml">↳ Song</span></div>
         <div class="moods" id="cuts" role="group" aria-label="How fast the photos change"><span class="ml">Pace</span></div>
       </div>
       <p id="reelstat" class="rs" aria-live="polite"></p>
