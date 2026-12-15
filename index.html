@@ -103,6 +103,9 @@ button:focus-visible{outline:3px solid #ee2a7b;outline-offset:2px}button:disable
 .spin{width:34px;height:34px;border:3px solid #ffffff40;border-top-color:#fff;border-radius:50%;animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .pbar{width:80%;height:5px;background:#ffffff33;border-radius:3px;overflow:hidden}.pbar i{display:block;height:100%;width:0;background:#ee2a7b;transition:width .25s}
 .recb{position:absolute;top:12px;left:12px;background:#e5484d;color:#fff;font:600 12px Inter,sans-serif;padding:4px 10px;border-radius:999px}
+.peek{position:absolute;inset:0;z-index:7;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;align-content:start;overflow:hidden;background:#000;border-radius:22px}.peek canvas{display:block;width:100%;aspect-ratio:1;animation:pin .4s ease-out}@keyframes pin{from{opacity:0;transform:scale(.8)}}
+.screen.peeking .load.busy{background:linear-gradient(180deg,#0000 40%,#000d 78%);align-content:end;padding-bottom:44px}#reelstage.sheet .ov{background:linear-gradient(180deg,#0000 40%,#000d 78%);justify-content:flex-end;padding-bottom:44px}
+#how{margin-top:26px}
 .load.busy{background:rgba(0,0,0,.72);align-content:center;gap:14px;padding:24px;text-align:center;line-height:1.4}.load.busy p{margin:0;max-width:85%}
 .toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;background:#111d;color:#fff;font:600 15px/1.35 Inter;padding:12px 18px;border-radius:14px;text-align:center;max-width:85%;pointer-events:none;animation:toast 2.6s ease both}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,-40%)}12%,75%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0}}
@@ -181,6 +184,7 @@ a.act{border:1px solid var(--line);background:var(--card)}.act b{font:600 15px I
         <button type="button" class="big" id="reelbig" aria-label="Play the reel with sound" hidden>▶</button>
         <div class="recb" id="reelrec" hidden>● Recording <span></span></div>
         <div class="seek" id="seekbar" hidden><span id="seekt">0:00</span><input type="range" id="reelseek" min="0" max="1000" step="1" value="0" aria-label="Position in the reel"><span id="seekd">0:00</span></div></div>
+      <div class="peek" id="peek" hidden aria-label="Your photos, as they are read"></div>
       <div class="load" id="load">Developing the film…</div>
     </div>
     <p class="tip" id="tip">Tap the right side of the story to go forward, the left side to go back. Hold to pause.</p>
@@ -207,7 +211,22 @@ a.act{border:1px solid var(--line);background:var(--card)}.act b{font:600 15px I
         <label class="name" for="place">Call it <i>(optional: it becomes the title)</i></label>
         <input id="place" type="text" maxlength="40" placeholder="e.g. Goa, Diwali 2024, Mira's wedding" autocomplete="off">
       </div>
-      <h2>How do you want it?</h2>
+      <div class="acts">
+        <button type="button" id="reelmake" class="go">▶ Play reel</button>
+        <button type="button" id="remix">↻ Remix</button>
+        <button type="button" id="reelsave">Save reel</button>
+        <button type="button" id="share" hidden>Save pictures</button>
+        <button type="button" id="video" hidden>Save video</button>
+      </div>
+      <div class="music" id="music">
+        <div class="moods" id="tales" role="group" aria-label="The story the captions tell"><span class="ml">Story</span></div>
+        <div class="moods" id="moods" role="group" aria-label="Kind of music"><span class="ml">Music</span><button type="button" data-m="" aria-pressed="true">Auto</button></div>
+        <div class="moods tracks" id="tracks" role="group" aria-label="Song, in the music chosen above"><span class="ml">↳ Song</span></div>
+        <div class="moods" id="cuts" role="group" aria-label="How fast the photos change"><span class="ml">Pace</span></div>
+      </div>
+      <p id="reelstat" class="rs" aria-live="polite"></p>
+      <div id="how">
+      <h2>Change the words</h2>
       <div class="modes" role="radiogroup" aria-label="How to make it">
         <button type="button" class="mode" role="radio" data-mode="auto" aria-checked="true"><span class="tag2">No AI</span><b>Just make it</b><small>No typing. Your photos in the order they were taken, cut to music.</small></button>
         <button type="button" class="mode" role="radio" data-mode="mine" aria-checked="false"><span class="tag2">No AI</span><b>Tell it my story</b><small>Write a few lines. They become the captions, in order.</small></button>
@@ -235,20 +254,7 @@ a.act{border:1px solid var(--line);background:var(--card)}.act b{font:600 15px I
           <p id="api-msg" aria-live="polite"></p>
         </details>
       </div>
-      <div class="acts">
-        <button type="button" id="reelmake" class="go">▶ Play reel</button>
-        <button type="button" id="remix">↻ Remix</button>
-        <button type="button" id="reelsave">Save reel</button>
-        <button type="button" id="share" hidden>Save pictures</button>
-        <button type="button" id="video" hidden>Save video</button>
       </div>
-      <div class="music" id="music">
-        <div class="moods" id="tales" role="group" aria-label="The story the captions tell"><span class="ml">Story</span></div>
-        <div class="moods" id="moods" role="group" aria-label="Kind of music"><span class="ml">Music</span><button type="button" data-m="" aria-pressed="true">Auto</button></div>
-        <div class="moods tracks" id="tracks" role="group" aria-label="Song, in the music chosen above"><span class="ml">↳ Song</span></div>
-        <div class="moods" id="cuts" role="group" aria-label="How fast the photos change"><span class="ml">Pace</span></div>
-      </div>
-      <p id="reelstat" class="rs" aria-live="polite"></p>
       <section id="moments" hidden></section>
       <details class="why" id="why" hidden><summary>Why each slide looks the way it does</summary>
         <div class="note" aria-live="polite">
@@ -298,7 +304,7 @@ if(PURE){const q=s=>document.querySelector(s);
   li[0].innerHTML='<b>Your photos stay on this device.</b> Claude sees one small contact sheet, and only when you press ✨.';
   li[1].innerHTML='<b>Real photos, never edited.</b> No filters and no captions: only crops and music.';
   li[2].innerHTML='<b>Music written for your photos.</b> Claude writes the tune and it is played right here, so it is yours to post.';
-  q('.mode[data-mode=mine]').hidden=true;
+  q('.mode[data-mode=mine]').hidden=true;q('.acts').before(q('#how'));q('#how h2').textContent='How do you want it?';   // here the choice is the point: Claude makes it
   q('.mode[data-mode=auto] small').textContent='Your photos in the order they were taken, crops from their light and colour, cut to music.';
   q('.mode[data-mode=ai] .tag2').textContent='Claude';q('.mode[data-mode=ai] b').textContent='Let Claude make it';
   q('.mode[data-mode=ai] small').textContent='Claude picks the photos, their order and their crops, and writes the music.';
@@ -327,6 +333,19 @@ function busyOn(t,frac){const l=$('#load');if(!l)return;if(!BUSY){BUSY=true;l.cl
     if(matchMedia('(max-width:760px)').matches)$('#screen').scrollIntoView({behavior:'smooth',block:'center'})}
   l.querySelector('p').textContent=t;l.querySelector('.pbar').hidden=frac==null;if(frac!=null)l.querySelector('.pbar i').style.width=Math.round(frac*100)+'%'}
 function busyOff(){BUSY=false;const l=$('#load');if(l)l.hidden=true}
+/* while your photos are read, the phone shows them coming in, never the example: a contact sheet that fills, then keeps changing */
+const PEEK={n:0,last:0,on:false},PEEKN=45;
+function peek(src,rot=0){const pk=$('#peek');
+  if(src==null){if(PEEK.on||!pk.hidden){PEEK.on=false;PEEK.n=0;pk.hidden=true;pk.innerHTML='';$('#screen').classList.remove('peeking')}return}
+  const now=performance.now();if(now-PEEK.last<30)return;PEEK.last=now;   // a big folder is read faster than the eye can follow
+  if(!PEEK.on){PEEK.on=true;pk.hidden=false;$('#screen').classList.add('peeking')}
+  const k=PEEK.n<PEEKN?PEEK.n:(PEEK.n*17)%PEEKN;PEEK.n++;
+  const put=b=>{if(!PEEK.on)return;const c=mk(120,120),x=c.getContext('2d');if(rot){x.translate(60,60);x.rotate(rot*Math.PI/180);x.translate(-60,-60)}coverF(x,b,0,0,120,120);
+    const old=pk.children[k];if(old)old.replaceWith(c);else pk.append(c)};
+  if(src instanceof Blob)createImageBitmap(src).then(b=>{put(b);if(b.close)b.close()}).catch(()=>{});else put(src)}
+/* the photos picked, as one sheet on the reel's canvas while the reel is made (rather than a black screen) */
+function pickSheet(){const c=$('#reelc'),x=c.getContext('2d'),n=Math.min(IMG.length,20),cols=n<=4?2:n<=9?3:4,rows=Math.ceil(n/cols),w=1080/cols,h=1920/rows;
+  x.fillStyle='#000';x.fillRect(0,0,1080,1920);for(let i=0;i<n;i++)coverF(x,IMG[i],(i%cols)*w+3,Math.floor(i/cols)*h+3,w-6,h-6);$('#reelstage').classList.add('sheet')}
 const status=(t,e)=>{const s=$('#status');s.textContent=t;s.className=e?'err':'';if(BUSY){if(e)busyOff();else if(t){const p=document.querySelector('#load p');if(p)p.textContent=t}}};
 function coverF(x,img,dx,dy,dw,dh,fx=.5,fy=.5){const r=Math.max(dw/img.width,dh/img.height),sw=dw/r,sh=dh/r;x.drawImage(img,(img.width-sw)*fx,(img.height-sh)*fy,sw,sh,dx,dy,dw,dh)}
 
@@ -681,7 +700,7 @@ async function loadArchive(key){const a=ARCH[key];A=key;N=a.n;MINE=false;MASK={}
   tiles();build(JSON.parse(document.getElementById(a.saved).textContent));credits();if(typeof resetReel==='function')resetReel();
 }
 /* an example set goes through the same steps as your own photos */
-document.querySelectorAll('.samp button').forEach(b=>b.addEventListener('click',async()=>{if(busy)return;busyOn('Loading the example photos…');await paint();
+document.querySelectorAll('.samp button').forEach(b=>b.addEventListener('click',async()=>{if(busy)return;try{Film.unlock()}catch(_){}busyOn('Loading the example photos…');await paint();
   try{await loadArchive(b.dataset.a);status('');made()}catch(_){status('Those example photos did not load.',true)}finally{busyOff()}}));
 function tileOf(im){const c=mk(24,24),x=c.getContext('2d',{willReadFrequently:true});coverF(x,im,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let r=0,g=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}const n=d.length/4;return {c,avg:[r/n,g/n,b/n]}}
 function tiles(){TILE=IMG.map(tileOf)}   /* TILE[n-1] is always photo n; extra mosaic tiles go after */
@@ -765,9 +784,12 @@ function selMode(m){SEL=m;document.querySelectorAll('.mode').forEach(b=>b.setAtt
 /* photos are in: show them, make the story and the reel straight away (no AI), the reel waits for ▶ (sound needs a tap) */
 async function made(){stage('made');MODE='auto';CUT=0;TRACK='';TRACKCUT='';CUTSTYLE='story';TALE='';REELSPEC=null;selMode(PURE?'ai':'auto');haveRow();resetReel();
   busyOn(MINE?'Editing your photos…':'Editing the example photos…',.9);await paint();build(storyPlan(false));busyOff();
-  tab('reel');window.scrollTo({top:0,behavior:'smooth'});
-  status(MINE?`${N} photos in. Press ▶ to play your reel, or ↻ Remix for a different cut${PURE?', or ✨ to let Claude make it':''}.`:'');
-  try{await makeReel()}catch(e){console.error(e);rov(null);rstat('Could not make the reel in this browser: '+(e&&e.message||e),true)}}
+  tab('reel');pickSheet();peek(null);window.scrollTo({top:0,behavior:'smooth'});
+  status(MINE?`${N} photos in. ↻ Remix for a different cut${PURE?', ✨ to let Claude make it':''}, or change the story, music and pace below.`:'');
+  try{await makeReel();if(TAB==='reel'&&REEL&&!reeling&&!making)autoPlay()}catch(e){console.error(e);rov(null);rstat('Could not make the reel in this browser: '+(e&&e.message||e),true)}}
+/* the result first: once made, the reel plays by itself when the browser allows sound (after a tap on this page); otherwise ▶ waits */
+async function autoPlay(){const ua=navigator.userActivation,R=REEL;if(ua&&!ua.hasBeenActive)return;
+  try{await playReel({auto:true})}catch(_){if(REEL===R&&!reeling)rstat(`“${R.spec.title}”: ${Math.round(R.R.music.end)} s, cut to “${R.track.name}”. Press ▶ to play it.`)}}
 async function useImages(out,o={}){LASTO=o;
   if(out.length<4){status('Need at least 4 photos that open here (JPEG, PNG or WebP; on a Windows laptop HEIC photos will not open).',true);return false}
   if(!o.fromScan){$('#moments').hidden=true;if(window.ASScan&&ASScan.forget)ASScan.forget()}
@@ -789,11 +811,11 @@ document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',async()
 $('#usemine').addEventListener('click',async()=>{LINES=$('#lines').value.split('\n').map(t=>t.trim()).filter(Boolean);if(!LINES.length){$('#lines').focus();return}
   Film.unlock();MODE='mine';await recut(false,TAB==='reel');rstat(`Your ${LINES.length} lines are the captions. Edit them and press the button again to change it.`)});
 $('#place').addEventListener('change',()=>{if(STAGE==='made'&&MODE!=='ai')recut(false,false)});
-window.AS={busy:(t,f)=>t?busyOn(t,f):busyOff(),paint,useImages,status,stage,pickEdit,stats,play:st=>build(st),plan:o=>autoPlan(o||{}),shot:(n,w,h,e)=>shot(n,w,h,e),setAdapt:v=>{ADAPT=!!v},photoCount:()=>N,reel:()=>REEL,reelSpec:()=>reelSpec(),reelPhotos:()=>reelPhotos()};
+window.AS={busy:(t,f)=>t?busyOn(t,f):busyOff(),paint,peek:(b,r)=>b==null?(STAGE!=='made'&&peek(null)):peek(b,r),useImages,status,stage,pickEdit,stats,play:st=>build(st),plan:o=>autoPlan(o||{}),shot:(n,w,h,e)=>shot(n,w,h,e),setAdapt:v=>{ADAPT=!!v},photoCount:()=>N,reel:()=>REEL,reelSpec:()=>reelSpec(),reelPhotos:()=>reelPhotos()};
 /* one button for photos: up to 30 go straight in (in the order they were taken, when the camera wrote a date); more go through the scan (scan.js), which finds the moments first */
 async function direct(list){const fs=list.slice(0,30);busyOn(`Reading your photos on this device… 0 of ${fs.length}`,0);await paint();
   let meta=[];try{if(window.ASScan)meta=await ASScan.meta(fs)}catch(_){}
-  const out=[],om=[];for(let i=0;i<fs.length;i++){try{const b=await createImageBitmap(fs[i]),s=Math.min(1,2048/Math.max(b.width,b.height)),c=mk(Math.round(b.width*s),Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);out.push(c);om.push(meta[i]||{})}catch(_){}
+  const out=[],om=[];for(let i=0;i<fs.length;i++){try{const b=await createImageBitmap(fs[i]),s=Math.min(1,2048/Math.max(b.width,b.height)),c=mk(Math.round(b.width*s),Math.round(b.height*s));c.getContext('2d').drawImage(b,0,0,c.width,c.height);out.push(c);om.push(meta[i]||{});peek(c)}catch(_){}
     busyOn(`Reading your photos on this device… ${i+1} of ${fs.length}`,.8*(i+1)/fs.length)}
   const ord=out.map((_,i)=>i);if(om.filter(m=>m.t).length>=out.length*.6)ord.sort((a,b)=>(om[a].t||Infinity)-(om[b].t||Infinity));
   return useImages(ord.map(i=>out[i]),{meta:ord.map(i=>om[i])})}
@@ -801,8 +823,9 @@ async function pickFiles(e){const fs=[...e.target.files];e.target.value='';if(!f
   try{if(fs.length<=30||!window.ASScan){await direct(fs);return}
     let n=0;try{n=await ASScan.run(fs)}catch(_){}if(!n){status('These photos carry no dates to sort them by, so the reel uses the first 30.');await direct(fs);return}
     busyOff();window.scrollTo({top:0,behavior:'smooth'})}
-  catch(_){status('Could not open those photos here.',true)}finally{busyOff()}}
+  catch(_){status('Could not open those photos here.',true)}finally{busyOff();if(STAGE!=='made')peek(null)}}
 ['#files','#files2','#files3'].forEach(k=>$(k).addEventListener('change',pickFiles));
+['#files','#files2','#files3','#folder','#folder2','#folder3'].forEach(k=>$(k).addEventListener('click',()=>{try{Film.unlock()}catch(_){}}));
 
 /* ---- Claude as art director ---- */
 function sheet(){const cols=6,cw=200,ch=134,c=mk(cols*cw,Math.ceil(IMG.length/cols)*ch),x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);IMG.forEach((im,i)=>{const X=(i%cols)*cw,Y=Math.floor(i/cols)*ch;coverF(x,im,X+2,Y+2,cw-4,ch-4);const lab=labelOf(i+1)?`${i+1} · ${labelOf(i+1)}`:String(i+1);x.font='bold 17px sans-serif';x.fillStyle='#000';x.fillRect(X+2,Y+2,x.measureText(lab).width+10,22);x.fillStyle='#ffd34d';x.fillText(lab,X+6,Y+19)});return new Promise(ok=>c.toBlob(ok,'image/jpeg',.85))}
@@ -932,24 +955,25 @@ $('#reelseek').addEventListener('input',()=>{if(!REEL||$('#reelsave').disabled)r
   if(reeling){if(!Film.seek(t)){reeling.abort();setTimeout(()=>playReel(),80)}}else Film.draw($('#reelc').getContext('2d'),REEL.R,t)});
 $('#reelseek').addEventListener('change',()=>{dragging=false});
 $('#reelseek').addEventListener('pointerup',()=>{dragging=false});
-function resetReel(){if(reeling)reeling.abort();REEL=null;REELSPEC=null;SEEKT=0;$('#reelbig').hidden=true;$('#seekbar').hidden=true;$('#reelsave').hidden=true;rprog(0);$('#reelmake').textContent='▶ Play reel';rstat('');
+let RGEN=0;   // new photos: a reel still being made for the old ones is dropped when it finishes
+function resetReel(){RGEN++;if(reeling)reeling.abort();REEL=null;REELSPEC=null;SEEKT=0;$('#reelbig').hidden=true;$('#seekbar').hidden=true;$('#reelsave').hidden=true;rprog(0);$('#reelmake').textContent='▶ Play reel';rstat('');
   $('#reelc').getContext('2d').clearRect(0,0,1080,1920)}
 async function makeReel(){making=true;try{return await makeReel0()}finally{making=false}}
-async function makeReel0(){rov('Getting the photos ready…',.02);await paint();await extras();const RI=RIMG();
+async function makeReel0(){const gen=RGEN;rov('Getting the photos ready…',.02);await paint();await extras();const RI=RIMG();
   const spec=reelSpec(),plan=ReelPlan.build(spec,reelPhotos(),{credit:reelCredit(),cut:CUTSTYLE,pure:PURE});plan.image=n=>RI[n-1];
   const tr=trackNow(plan),mood=tr.style,key=`${tr.id}|${tr.bpm}|${plan.sections.join()}|${JSON.stringify(tr.tune||null)}`;
   if(!MUSIC[key])MUSIC[key]=await Music.score(plan.sections,{track:tr,onStep:(k,i,n)=>rov(`Writing “${tr.name}” (${Music.MOODS[mood].label.toLowerCase()}): ${STEP[k]||k}…`,.05+.65*i/n)});
   rov(PURE?'Framing the photos…':'Editing the photos…',.7);await paint();const R=await Film.prepare(plan,MUSIC[key],{onStep:(i,n)=>rov(`${PURE?'Framing':'Editing'} the photos… ${i} of ${n}`,.7+.3*i/n)});
-  REEL={R,imgs:IMG,spec,mood,track:tr,file:null};rov(null);markMood();Film.draw($('#reelc').getContext('2d'),R,0.6);SEEKT=0;$('#reelbig').hidden=false;$('#seekbar').hidden=false;rprog(0);tab(TAB);
+  if(gen!==RGEN)return REEL;REEL={R,imgs:IMG,spec,mood,track:tr,file:null};rov(null);$('#reelstage').classList.remove('sheet');markMood();Film.draw($('#reelc').getContext('2d'),R,0.6);SEEKT=0;$('#reelbig').hidden=false;$('#seekbar').hidden=false;rprog(0);tab(TAB);
   rstat(`“${spec.title}”: ${Math.round(R.music.end)} s, cut to “${tr.name}” (${Music.MOODS[mood].label.toLowerCase()}). Press ▶ to play it.`);return REEL}
 /* which track: the one you chose, the one a remix moved to, the plan's own (a saved reel's style, or a tune the model wrote), or the best for the photos */
 function trackNow(plan){const id=TRACK||TRACKCUT;if(id&&Music.track(id))return Music.track(id);
   if(plan.mood&&plan.tune)return {id:'model',name:`a tune ${who()==='Claude'?'Claude':'the model'} wrote`,style:plan.mood,bpm:plan.bpm||Music.MOODS[plan.mood].bpm,tune:plan.tune};
   if(plan.mood&&!MINE&&!CUT)return Music.firstOf(plan.mood);
   return Music.trackFor(reelPhotos(),0)}
-async function playReel(){const ctl=new AbortController();reeling=ctl;$('#reelmake').textContent='❚❚ Pause';$('#reelbig').hidden=true;if(SEEKT>=REEL.R.music.end-0.3)SEEKT=0;const from=SEEKT;rprog(from);
+async function playReel(o={}){const ctl=new AbortController();reeling=ctl;$('#reelmake').textContent='❚❚ Pause';$('#reelbig').hidden=true;if(SEEKT>=REEL.R.music.end-0.3)SEEKT=0;const from=SEEKT;rprog(from);
   const tn=REEL.spec.tune?Music.tuneOf(REEL.spec.tune,REEL.mood):null;rstat(`Playing “${REEL.spec.title}” to “${REEL.track.name}” (${Music.MOODS[REEL.mood].label.toLowerCase()}${tn&&tn.custom&&REEL.track.id==='model'?`, in ${tn.key} ${tn.scale}`:''}). Can't hear it? Turn the volume up.`);
-  try{await Film.play($('#reelc'),REEL.R,{signal:ctl.signal,from,onTime:t=>{if(reeling===ctl&&!dragging)SEEKT=t;rprog(SEEKT)}})}finally{if(reeling===ctl){reeling=null;$('#reelmake').textContent='▶ Play reel';if(REEL&&!making)$('#reelbig').hidden=false;if(ctl.signal.aborted&&REEL&&SEEKT<REEL.R.music.end-0.3)rstat(`Paused at ${mmss(SEEKT)}. ▶ carries on from there.`)}}}
+  try{await Film.play($('#reelc'),REEL.R,{signal:ctl.signal,from,auto:!!o.auto,onTime:t=>{if(reeling===ctl&&!dragging)SEEKT=t;rprog(SEEKT)}})}finally{if(reeling===ctl){reeling=null;$('#reelmake').textContent='▶ Play reel';if(REEL&&!making)$('#reelbig').hidden=false;if(ctl.signal.aborted&&REEL&&SEEKT<REEL.R.music.end-0.3)rstat(`Paused at ${mmss(SEEKT)}. ▶ carries on from there.`)}}}
 const reelTitle=()=>REEL?`${REEL.spec.title}${REEL.spec.logline?': '+REEL.spec.logline:''}`:'';
 async function playOrStop(){if(reeling){reeling.abort();return}if(making||rbusy||$('#reelsave').disabled)return;Film.unlock();
   try{if(!REEL||REEL.imgs!==IMG)await makeReel();await playReel();rstat(`“${REEL.spec.title}”: ${Math.round(REEL.R.music.end)} s. Save reel keeps it as one video with its music.`)}

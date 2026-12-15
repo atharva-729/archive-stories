@@ -297,15 +297,17 @@ Reply with ONLY JSON: {"title":"","logline":"one sentence on how the photos are 
   // ---------------------------------------------------------------- spec -> shots and captions on the beat
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   function zmax(p) { const ch = p.w / p.h > 9 / 16 ? p.h : p.w * 16 / 9; return clamp(ch / 720, 1.05, 2.8) }   // don't zoom past the photo's resolution
-  function moves(p, kind, k, crop) {   // camera moves: wide (pan or push), close, closer, tilt, slow push-in
+  function moves(p, kind, k, crop, pan = 0.18) {   // camera moves: wide (pan or push), close, closer, tilt, slow push-in; pan: how far a wide photo's frame travels
     if (crop) return cropMoves(p, kind, k, crop);
     const [fx, fy] = (kind === 'close' || kind === 'closer') && p.face && p.skin > 0.06 ? p.face : p.focus || [0.5, 0.5], zm = zmax(p), z = v => Math.min(zm, v), land = asp(p) > 1.2;   // close-ups go to a face if there is one (sand and wood pass for skin, so only with real skin in the frame)
-    const fit = (9 / 16) / asp(p);   // the zoom that shows a wide photo whole (film.js draws it on a blurred copy of itself)
-    if (kind === 'wide') return land ? [[0.5, 0.5, fit], [0.5, 0.5, fit * 1.07]] : [[fx, fy, 1], [fx, fy - 0.03, z(1.12)]];
-    if (kind === 'close') return land ? [[fx, fy, 1], [fx, fy - 0.02, z(1.1)]] : [[fx, fy, z(1.45)], [fx, fy - 0.02, z(1.6)]];   // a wide photo's 9:16 window is already close
+    // a wide photo fills the 9:16 frame and the frame travels across it (left to right, then right to left), so nothing is
+    // shown small on a blurred copy and most of the photo is seen; close-ups stay gentle (a wide photo's 9:16 window is already close)
+    const sweep = zz => k % 2 ? [[clamp(fx + pan, 0, 1), fy, 1], [clamp(fx - pan, 0, 1), fy, zz]] : [[clamp(fx - pan, 0, 1), fy, 1], [clamp(fx + pan, 0, 1), fy, zz]];
+    if (kind === 'wide') return land ? sweep(z(1.04)) : [[fx, fy, 1], [fx, fy - 0.03, z(1.12)]];
+    if (kind === 'close') return land ? [[fx, fy, 1], [fx, fy - 0.02, z(1.1)]] : [[fx, fy, z(1.45)], [fx, fy - 0.02, z(1.6)]];
     if (kind === 'closer') return land ? [[fx, fy - 0.02, z(1.15)], [fx, fy - 0.03, z(1.3)]] : [[fx, fy - 0.03, z(1.75)], [fx, fy - 0.04, z(2.0)]];
-    if (kind === 'tilt') { if (land) return [[0.5, 0.5, fit], [0.5, 0.5, fit * 1.07]]; const t = z(1.3); return [[fx, 0.7, t], [fx, 0.4, t]] }
-    return land ? [[0.5, 0.5, fit], [fx, fy, 1]] : [[0.5, 0.5, 1], [fx, fy, z(1.3)]];   // push: a wide photo opens whole, then moves in to its subject
+    if (kind === 'tilt') { if (land) return sweep(1); const t = z(1.3); return [[fx, 0.7, t], [fx, 0.4, t]] }
+    return land ? [[clamp(fx + (k % 2 ? pan : -pan), 0, 1), fy, 1], [fx, fy, z(1.15)]] : [[0.5, 0.5, 1], [fx, fy, z(1.3)]];   // push: travel to the subject, moving in
   }
   // the same moves around a crop a model chose: its centre, and its zoom for the close-ups (wide shots stay near the whole frame)
   function cropMoves(p, kind, k, { x, y, zoom }) {
@@ -361,7 +363,7 @@ Reply with ONLY JSON: {"title":"","logline":"one sentence on how the photos are 
       lay.forEach((L, i) => {
         const s = spec.sections[i], ph = s.photos.length ? s.photos : [1 + (i % photos.length)];
         for (const [off, j, mv] of cutShots(L.kind, L.bars, cut)) {
-          const p = cut === 'beat' && L.kind !== 'build' ? pool[k++ % pool.length] : ph[j % ph.length], info = photos[p - 1], [c0, c1] = moves(info, mv, shots.length, spec.crops && spec.crops[p]);
+          const p = cut === 'beat' && L.kind !== 'build' ? pool[k++ % pool.length] : ph[j % ph.length], info = photos[p - 1], [c0, c1] = moves(info, mv, shots.length, spec.crops && spec.crops[p], cut === 'beat' ? 0.07 : 0.18);
           const g0 = L.kind === 'night' ? (info.mean < 95 ? 'night' : 'dawn') : GRADE_OF[L.kind];
           const grade = spec.look === 'soft' && L.kind !== 'night' ? (L.kind === 'drop' || L.kind === 'build' ? 'sunset' : 'soft') : spec.look === 'bold' && L.kind !== 'night' ? (L.kind === 'build' ? 'sunset' : 'joy') : g0;
           shots.push({ at: bar(L.bar + off, 0), p, c0, c1, grade });

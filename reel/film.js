@@ -169,11 +169,11 @@
   // Resolves with {blob, type} or null. seek(t) moves a reel that is playing; it returns false if it cannot (then play again from t).
   let SEEK = null;
   function seek(t) { return SEEK ? (SEEK(t), true) : false }
-  async function play(canvas, R, { record = false, onTime, signal, from = 0 } = {}) {
+  async function play(canvas, R, { record = false, onTime, signal, from = 0, auto = false } = {}) {   // auto: playing by itself, so if the browser blocks sound, give up (▶ then waits for a tap)
     const x = canvas.getContext('2d'), m = R.music; unlock(); from = record ? 0 : Math.max(0, Math.min(from, m.end - 0.05)); draw(x, R, from);
     if (!record) {                           // through the <audio> element; its clock, smoothed between its updates
       let ok = true;
-      try { if (EL.src !== wavURL(m)) EL.src = wavURL(m); EL.currentTime = from; await EL.play(); if (Math.abs(EL.currentTime - from) > 0.3) EL.currentTime = from } catch (_) { ok = false }
+      try { if (EL.src !== wavURL(m)) EL.src = wavURL(m); EL.currentTime = from; await EL.play(); if (Math.abs(EL.currentTime - from) > 0.3) EL.currentTime = from } catch (e) { if (auto) throw e; ok = false }
       if (ok) {
         let base = -1, at = 0;
         const clock = () => { const ct = EL.currentTime, now = performance.now(); if (ct !== base) { base = ct; at = now } return EL.ended ? m.end : EL.paused ? ct : base + (now - at) / 1000 };

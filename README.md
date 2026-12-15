@@ -217,6 +217,18 @@ Feedback from a first-time user: after choosing a folder the page still showed t
 - **Picking:** `Music.trackFor(photos, k)` ranks styles by the photos' light and colour; Remix walks on through the library (the styles that suit first). On the page: a style row, the tracks of that style, all synthesised in the browser.
 - **Three cuts** (`ReelPlan.CUTS`): Story (as before), Beat cut (a new photo on every beat in the busy parts, more photos, fewer words) and Slow (one photo a bar). The build's three zooms stay in every cut.
 
+## The result first (15 Dec 2026)
+
+Feedback from a second demo: while a folder was read, the phone still showed the example; the page asked how you wanted it before showing anything; and wide photos looked wrong in the tall reel.
+
+- **Your photos from the first second.** While a folder is scanned (or photos open), the phone fills with them as they are read: a contact sheet that keeps changing. While the reel is made, it shows the photos picked for it.
+- **It plays by itself.** Once the reel is made it starts, with sound, because the tap that chose the photos unlocks it. If the browser still blocks sound, ▶ waits as before.
+- **Choices come after.** Play, Remix and Save come first, then Story, Music, Song and Pace, then "Change the words" (just make it, tell it my story, let AI write it). On claude.ai the choice stays on top: there, letting Claude make it is the point.
+- **Wide photos fill the frame.** A landscape photo's wide shots now move a full 9:16 frame across it (left to right, then back), instead of showing it small on a blurred copy. Close-ups stay gentle. In fast cuts the frame moves less.
+- **A reel still being made for photos no longer in is dropped** when it finishes, so it never replaces yours.
+
+Ideas from the same demo that are separate prototypes, each in its own folder beside this one: themed stories from one big event folder on the device (`photo-themes`), stories from a few videos (`video-stories`) and the browser's own AI model for ✨ (`browser-ai-stories`).
+
 ## Phase 5 (later, pick one)
 
 - **Mood arrangements:** Claude picks calm, upbeat or epic. Add 2 arrangements to the synth (slow piano/pad, upbeat), so a Jaisalmer sunset story doesn't get an EDM drop.

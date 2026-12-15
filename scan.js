@@ -16,14 +16,14 @@ const IMG_RX = /\.(jpe?g|png|webp|heic|heif)$/i;
 let LIB = [], MOMENTS = [], FILES = [];
 
 /* ---- stage 1 + 3: worker pool ---- */
-function scanFiles(files, onProgress) {
+function scanFiles(files, onProgress, onThumb) {
   const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
   const workers = Array.from({ length: n }, () => new Worker('scan-worker.js'));
   const res = new Array(files.length); let next = 0, done = 0;
   return new Promise((ok, no) => {
     workers.forEach(w => { w.onerror = e => { workers.forEach(x => x.terminate()); no(e) } });   // e.g. a page that may not start workers
     const feed = w => { if (next >= files.length) return; const id = next++; w.postMessage({ id, file: files[id] }) };
-    workers.forEach(w => { w.onmessage = e => { const { id, out, thumbBlob } = e.data; out.i = id; out.thumb = thumbBlob || null; res[id] = out; done++;
+    workers.forEach(w => { w.onmessage = e => { const { id, out, thumbBlob } = e.data; out.i = id; out.thumb = thumbBlob || null; res[id] = out; done++; if (onThumb && out.thumb && !out.skip) onThumb(out);
       if (done % 25 === 0 || done === files.length) onProgress(done, files.length);
       if (done === files.length) { workers.forEach(x => x.terminate()); ok(res) } else feed(w) };
       feed(w); feed(w) });   // two in flight per worker: one reading, one decoding
@@ -311,7 +311,7 @@ async function run(fileList) {
   if (!FILES.length) { AS.status('No photos found in that folder (JPEG, PNG, WebP).', true); return }
   const t0 = performance.now();
   AS.status(`Scanning ${FILES.length.toLocaleString()} files on this device…`);
-  LIB = await scanFiles(FILES, (d, n) => AS.status(`Scanning on this device… ${d.toLocaleString()} / ${n.toLocaleString()}`));
+  LIB = await scanFiles(FILES, (d, n) => AS.status(`Scanning on this device… ${d.toLocaleString()} / ${n.toLocaleString()}`), p => { if (AS.peek) AS.peek(p.thumb, rot(p)) });   // the phone shows them coming in
   const t1 = performance.now();
   classify(LIB);
   const usable = LIB.filter(p => !p.skip);
@@ -339,5 +339,5 @@ async function run(fileList) {
 async function meta(files) { const lib = await scanFiles(files, () => {}); return lib.map(p => ({ ...whenOf(p), gps: p.gps || null })) }
 window.ASScan = { run, meta, look, more, forget: () => { CURRENT = null } };   // the "Choose photos" button sends more than 30 photos here
 ['#folder', '#folder2', '#folder3'].forEach(k => { const el = $(k); if (el) el.addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (!f.length) return; if (AS.busy) AS.busy(`Opening ${f.length.toLocaleString()} files…`);
-  run(f).catch(err => { console.error(err); AS.status('Could not scan that folder here: ' + (err && err.message || err), true) }).finally(() => { if (AS.busy) AS.busy() }) }) });
+  run(f).catch(err => { console.error(err); AS.status('Could not scan that folder here: ' + (err && err.message || err), true) }).finally(() => { if (AS.busy) AS.busy(); if (AS.peek) AS.peek(null) }) }) });
 })();
