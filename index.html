@@ -170,7 +170,7 @@ a.act{border:1px solid var(--line);background:var(--card)}.act b{font:600 15px I
     <div id="status" role="status"></div>
   </header>
   <div class="player">
-    <div class="tabs" id="tabs" role="tablist" aria-label="What to show" hidden><button type="button" role="tab" id="t-reel" aria-selected="true">🎵 Reel with music</button><button type="button" role="tab" id="t-story" aria-selected="false">Story slides</button></div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="What to show" hidden><button type="button" role="tab" id="t-story" aria-selected="true">Story slides</button><button type="button" role="tab" id="t-reel" aria-selected="false">🎵 Reel with music</button></div>
     <div class="screen" id="screen">
       <div class="phone" id="phone">
         <div class="bars" id="bars"></div>
@@ -765,7 +765,7 @@ function tab(t){if(PURE)t='reel';TAB=t;const r=t==='reel';$('#phone').hidden=r;$
   $('#reelai').hidden=!r||!aiOn();$('#ask').hidden=r||!aiOn();
   $('#tip').textContent=r?(REEL?'Tap the reel to play or pause. Drag the bar to jump.':''):'Tap the right side of the story to go forward, the left side to go back. Hold to pause.';
   if(!r)t0=performance.now()}
-$('#t-reel').addEventListener('click',()=>tab('reel'));$('#t-story').addEventListener('click',()=>tab('story'));
+$('#t-reel').addEventListener('click',()=>{const was=TAB;tab('reel');if(was!=='reel'&&REEL&&!reeling&&!making&&REEL.imgs===IMG){Film.unlock();playReel().catch(()=>{})}});   // the reel plays when you open it (if it is still being made, made() plays it when ready)$('#t-story').addEventListener('click',()=>tab('story'));
 const placeName=()=>$('#place').value.trim()||(!MINE?ARCH[A].place:'');
 /* the story (slides) for the current mode: automatic, or automatic with your lines as its captions */
 function storyPlan(remix){const o=MINE?{...LASTO,remix}:{word:ARCH[A].place,subject:ARCH[A].subject,occasion:ARCH[A].occasion,title:`${ARCH[A].place}${remix?', remixed':''}`,coverPhoto:ARCH[A].cover,remix};
@@ -784,8 +784,8 @@ function selMode(m){SEL=m;document.querySelectorAll('.mode').forEach(b=>b.setAtt
 /* photos are in: show them, make the story and the reel straight away (no AI), the reel waits for ▶ (sound needs a tap) */
 async function made(){stage('made');MODE='auto';CUT=0;TRACK='';TRACKCUT='';CUTSTYLE='story';TALE='';REELSPEC=null;selMode(PURE?'ai':'auto');haveRow();resetReel();
   busyOn(MINE?'Editing your photos…':'Editing the example photos…',.9);await paint();build(storyPlan(false));busyOff();
-  tab('reel');pickSheet();peek(null);window.scrollTo({top:0,behavior:'smooth'});
-  status(MINE?`${N} photos in. ↻ Remix for a different cut${PURE?', ✨ to let Claude make it':''}, or change the story, music and pace below.`:'');
+  tab('story');pickSheet();peek(null);window.scrollTo({top:0,behavior:'smooth'});   // the story first (on claude.ai, where there are no slides, the reel)
+  status(MINE?(PURE?`${N} photos in. ↻ Remix for a different cut, ✨ to let Claude make it, or change the music and pace below.`:`${N} photos in: your story is playing. Tap its sides to move through it, ↻ Remix for another, or 🎵 Reel with music for a reel.`):'');
   try{await makeReel();if(TAB==='reel'&&REEL&&!reeling&&!making)autoPlay()}catch(e){console.error(e);rov(null);rstat('Could not make the reel in this browser: '+(e&&e.message||e),true)}}
 /* the result first: once made, the reel plays by itself when the browser allows sound (after a tap on this page); otherwise ▶ waits */
 async function autoPlay(){const ua=navigator.userActivation,R=REEL;if(ua&&!ua.hasBeenActive)return;

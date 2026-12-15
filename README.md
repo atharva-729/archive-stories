@@ -222,12 +222,13 @@ Feedback from a first-time user: after choosing a folder the page still showed t
 Feedback from a second demo: while a folder was read, the phone still showed the example; the page asked how you wanted it before showing anything; and wide photos looked wrong in the tall reel.
 
 - **Your photos from the first second.** While a folder is scanned (or photos open), the phone fills with them as they are read: a contact sheet that keeps changing. While the reel is made, it shows the photos picked for it.
-- **It plays by itself.** Once the reel is made it starts, with sound, because the tap that chose the photos unlocks it. If the browser still blocks sound, ▶ waits as before.
+- **The story first.** Photos in, the story slides play straight away; the reel is made beside them and plays, with sound, when you open its tab (the tap that chose the photos unlocks sound). On claude.ai, which has no slides, the reel plays by itself once made.
 - **Choices come after.** Play, Remix and Save come first, then Story, Music, Song and Pace, then "Change the words" (just make it, tell it my story, let AI write it). On claude.ai the choice stays on top: there, letting Claude make it is the point.
 - **Wide photos fill the frame.** A landscape photo's wide shots now move a full 9:16 frame across it (left to right, then back), instead of showing it small on a blurred copy. Close-ups stay gentle. In fast cuts the frame moves less.
 - **A reel still being made for photos no longer in is dropped** when it finishes, so it never replaces yours.
+- **Copied folders no longer stop dead.** Photos with no camera dates (downloads, copies) carry file times seconds apart, and the scan took them for one burst and kept a single photo, so nothing came out. Now only a camera's clock makes a burst (otherwise photos must look alike), a set with too few picks falls back to its usable photos, and such sets are called "Your photos" with no made-up date.
 
-Ideas from the same demo that are separate prototypes, each in its own folder beside this one: themed stories from one big event folder on the device (`photo-themes`), stories from a few videos (`video-stories`) and the browser's own AI model for ✨ (`browser-ai-stories`).
+Ideas from the same demo: two offshoots in their own folders beside this one, themed stories from one big event folder on the device (`photo-themes`) and stories from a few videos (`video-stories`); and the browser's own AI model for ✨, planned here (`plans/browser-ai.md`).
 
 ## Phase 5 (later, pick one)
 

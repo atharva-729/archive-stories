@@ -105,7 +105,9 @@ function make(kind, items, m, home) {
   const hrs = (m.end - m.start) / 3600e3, from = new Date(m.start).getHours();
   const title = kind === 'trip' ? (days > 1 ? `${days}-day trip` : 'Day trip') : kind === 'everyday' ? 'Photo dump'
     : hrs < 7 && from >= 16 ? 'An evening' : 'A big day';
-  const mo = { kind, items, start: m.start, end: m.end, gps, km, days, when, title };
+  const undated = items.filter(p => p.src === 'file').length > items.length / 2;   // file times say when they were copied, not taken
+  const mo = undated ? { kind, items, start: m.start, end: m.end, gps, km, days, undated, when: 'no dates on these photos', title: kind === 'all' && title ? title : 'Your photos' }
+    : { kind, items, start: m.start, end: m.end, gps, km, days, when, title };
   mo.score = items.length * (kind === 'trip' ? 1.5 : 1) + (Date.now() - m.end < 365 * 864e5 ? 40 : 0);
   return mo;
 }
@@ -120,11 +122,13 @@ function pick(mo) {
     else if (p.bright > .5) p.drop = 'blown out';
     else if (p.sharp < Math.max(40, ms * .06)) p.drop = 'blurry';   // planted blur sits far below the moment's median; soft-but-fine frames don't
   }
-  // bursts: frames under 1.5 s apart, or under 4 s apart that look alike; keep the sharpest
+  // bursts: frames under 1.5 s apart, or under 4 s apart that look alike; keep the sharpest. Only a camera's own clock
+  // counts: copied or downloaded photos carry file times seconds apart (or a date with no time), so those must look alike
   const ok = it.filter(p => !p.drop); let group = [];
+  const clock = p => p.src !== 'file' && !p.nohour, near = (p, q) => clock(p) && clock(q) ? p.t - q.t < 1500 || (p.t - q.t < 4000 && ham(p.hash, q.hash) <= 18) : ham(p.hash, q.hash) <= 12;
   const flush = () => { if (group.length > 1) { const best = group.reduce((a, b) => b.sharp * (1 - b.dark) > a.sharp * (1 - a.dark) ? b : a);
       for (const p of group) if (p !== best) p.drop = 'burst duplicate'; best.burstN = group.length; best.why.push(`best of a ${group.length}-shot burst`) } group = [] };
-  for (const p of ok) { const last = group[group.length - 1]; if (last && (p.t - last.t < 1500 || (p.t - last.t < 4000 && ham(p.hash, last.hash) <= 18))) group.push(p); else { flush(); group = [p] } }
+  for (const p of ok) { const last = group[group.length - 1]; if (last && near(p, last)) group.push(p); else { flush(); group = [p] } }
   flush();
   for (const p of it) if (p.drop) skipped.push(p);
   const pool = it.filter(p => !p.drop);
@@ -293,6 +297,10 @@ async function more(limit, onStep) {
 }
 async function story(m) {
   CURRENT = m;
+  if (m.picks.length < 4) {   // never stop at too few: take the set's usable photos, spread through it (up to 24)
+    const use = m.items.filter(p => !['too dark', 'blown out', 'blurry'].includes(p.drop)), from = use.length >= 4 ? use : m.items;
+    m.picks = from.length <= 24 ? from : Array.from({ length: 24 }, (_, k) => from[Math.floor(k * from.length / 24)]);
+  }
   if (AS.busy) { AS.busy(`Opening ${m.picks.length} photos at full size…`, 0); await AS.paint() } else AS.status(`Opening ${m.picks.length} photos at full size…`);
   const imgs = [], meta = [];
   for (const p of m.picks) { if (AS.busy) AS.busy(`Opening photos at full size… ${imgs.length + 1} of ${m.picks.length}`, 0.8 * imgs.length / m.picks.length); try { const b = await createImageBitmap(FILES[p.i]), s = Math.min(1, 2048 / Math.max(b.width, b.height)), c = document.createElement('canvas');
@@ -301,7 +309,7 @@ async function story(m) {
   const tiles = [];
   for (const p of m.items.length > 600 ? m.items.filter((_, i) => i % Math.ceil(m.items.length / 600) === 0) : m.items) if (p.thumb) { try { tiles.push(await createImageBitmap(p.thumb)) } catch (_) {} }
   const word = m.word || (m.kind === 'trip' ? 'AWAY' : m.kind === 'everyday' || m.kind === 'all' ? 'LATELY' : 'THAT DAY');
-  AS.useImages(imgs, m.kind === 'all' ? { meta, tiles, tileCount: m.items.length, fromScan: true } : { fromScan: true, meta, title: `${m.title}, ${fmtD(m.start, { month: 'short', year: 'numeric' })}`, word, tiles, tileCount: m.items.length, moment: m.title });
+  return AS.useImages(imgs, m.kind === 'all' || m.undated ? { meta, tiles, tileCount: m.items.length, fromScan: true } : { fromScan: true, meta, title: `${m.title}, ${fmtD(m.start, { month: 'short', year: 'numeric' })}`, word, tiles, tileCount: m.items.length, moment: m.title });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -331,8 +339,8 @@ async function run(fileList) {
     `${MOMENTS.length} moments. Set aside: ${Object.entries(sk).map(([k, v]) => `${v} ${k}`).join(', ') || 'nothing'}.`;
   STATS = stats; OPEN = 0; render(stats); if (MOMENTS.length) open(0);
   // straight in with the best set; the others wait below the reel
-  if (MOMENTS.length) { await story(MOMENTS[0]); AS.status(`Started with “${MOMENTS[0].title}”. ${MOMENTS.length - 1} other set${MOMENTS.length === 2 ? '' : 's'} from this folder ${MOMENTS.length === 2 ? 'is' : 'are'} below the reel: tap one to switch.`) }
   window.__scan = { LIB, MOMENTS, ms: { scan: t1 - t0, group: t2 - t1 } };   // for tests
+  if (MOMENTS.length) await story(MOMENTS[0]);   // the page says what came in (or why nothing could); the other sets are listed below
   return MOMENTS.length;
 }
 /* dates (and GPS) for a few photos chosen straight into a story: the same worker read, no grouping */
